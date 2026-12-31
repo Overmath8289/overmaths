@@ -1,271 +1,215 @@
+
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../supabaseClient'
-import { getDashboardSummary } from '../dashboardApi'
 import './Dashboard.css'
+
+const advertisements = [
+  {
+    eyebrow: 'YOUR EXAM. YOUR STRATEGY.',
+    title: 'Stop preparing blindly.',
+    highlight: 'Start preparing intelligently.',
+    description:
+      'Unlock personalised exam preparation, performance insights and a smarter way to study.',
+    tag: 'PERSONALISED PREPARATION',
+  },
+  {
+    eyebrow: 'KNOW WHERE YOU STAND.',
+    title: 'Discover what you really know.',
+    highlight: 'Improve what you do not.',
+    description:
+      'Premium helps you identify weak topics and focus your energy where it matters most.',
+    tag: 'SMART PERFORMANCE ANALYTICS',
+  },
+  {
+    eyebrow: 'MAKE EVERY STUDY SESSION COUNT.',
+    title: 'Your preparation deserves',
+    highlight: 'a better strategy.',
+    description:
+      'Get daily learning missions, revision guidance and intelligent study support.',
+    tag: 'YOUR PERSONAL LEARNING ADVANTAGE',
+  },
+]
+
+const lockedFeatures = [
+  {
+    id: 'mock-exams',
+    icon: '▤',
+    name: 'Mock Examinations',
+    category: 'EXAM EXPERIENCE',
+    description:
+      'Take structured examinations with exam-style timing, questions and performance reports.',
+    benefit: 'Practise under realistic examination conditions.',
+  },
+  {
+    id: 'ai-coach',
+    icon: '✦',
+    name: 'AI Study Coach',
+    category: 'PERSONALISED LEARNING',
+    description:
+      'Get intelligent learning guidance, explanations and support based on your study progress.',
+    benefit: 'Have a learning companion available when you need help.',
+  },
+  {
+    id: 'revision',
+    icon: '↻',
+    name: 'Revision Centre',
+    category: 'SMART REVISION',
+    description:
+      'Revisit difficult topics, review mistakes and strengthen areas that need more attention.',
+    benefit: 'Turn mistakes into stronger understanding.',
+  },
+  {
+    id: 'analytics',
+    icon: '▥',
+    name: 'Performance Analytics',
+    category: 'YOUR PROGRESS',
+    description:
+      'Explore your learning patterns, topic mastery, performance trends and exam readiness.',
+    benefit: 'Understand your progress beyond your score.',
+  },
+  {
+    id: 'missions',
+    icon: '⚡',
+    name: 'Daily Missions',
+    category: 'DAILY PREPARATION',
+    description:
+      'Receive focused learning activities designed to help you stay consistent.',
+    benefit: 'Know what to work on each day.',
+  },
+  {
+    id: 'battle',
+    icon: '♜',
+    name: 'Battle Arena',
+    category: 'LEARNING CHALLENGES',
+    description:
+      'Challenge yourself through competitive learning activities and test your knowledge.',
+    benefit: 'Make learning more engaging and challenging.',
+  },
+  {
+    id: 'exam-planner',
+    icon: '◷',
+    name: 'Personal Exam Planner',
+    category: 'EXAM STRATEGY',
+    description:
+      'Organise your preparation around your examination goals and important dates.',
+    benefit: 'Build a more organised preparation plan.',
+  },
+  {
+    id: 'achievements',
+    icon: '◇',
+    name: 'Achievements & Streaks',
+    category: 'YOUR MOTIVATION',
+    description:
+      'Track milestones, celebrate consistency and see how far your preparation has taken you.',
+    benefit: 'Stay motivated as you make progress.',
+  },
+]
 
 function Dashboard() {
   const navigate = useNavigate()
 
   const [profile, setProfile] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [accessError, setAccessError] = useState('')
+  const [activeAd, setActiveAd] = useState(0)
+  const [selectedFeature, setSelectedFeature] = useState(null)
 
-  const [dashboardData, setDashboardData] = useState(null)
-  const [dashboardLoading, setDashboardLoading] = useState(true)
-
-  const [subscriptionLoading, setSubscriptionLoading] = useState(true)
-  const [isPremium, setIsPremium] = useState(false)
-  const [subscription, setSubscription] = useState(null)
-
-  // =========================================================
-  // CHECK SUBSCRIPTION
-  // =========================================================
+  // ---------------------------------------------------------
+  // AUTHENTICATION AND SUBSCRIPTION VERIFICATION
+  // ---------------------------------------------------------
 
   useEffect(() => {
     let mounted = true
 
     async function loadDashboard() {
       try {
-        // -----------------------------------------------------
-        // AUTHENTICATION
-        // -----------------------------------------------------
-
         const {
           data: { session },
           error: authError,
         } = await supabase.auth.getSession()
 
-        if (authError) {
-          console.error('Authentication error:', authError)
-        }
+        if (authError) throw authError
 
         if (!session?.user) {
           navigate('/login', { replace: true })
           return
         }
 
-        const authUserId = session.user.id
-
-        // -----------------------------------------------------
-        // PROFILE
-        // -----------------------------------------------------
-
         const { data: profileData, error: profileError } =
           await supabase
             .from('users')
-            .select(
-              'id, full_name, learning_route, exam_type'
-            )
-            .eq('auth_user_id', authUserId)
+            .select('id, full_name, learning_route, exam_type')
+            .eq('auth_user_id', session.user.id)
             .single()
 
-        if (profileError || !profileData) {
-          console.error(
-            'Profile error:',
-            profileError
-          )
+        if (profileError) throw profileError
 
-          return
+        if (!profileData) {
+          throw new Error('Your student profile could not be found.')
         }
 
         if (!mounted) return
 
         setProfile(profileData)
 
-        // =====================================================
-        // PREMIUM SUBSCRIPTION CHECK
-        // =====================================================
+        const {
+          data: subscriptions,
+          error: subscriptionError,
+        } = await supabase
+          .from('subscriptions')
+          .select('id, plan, started_at, expires_at, status, created_at')
+          .eq('user_id', profileData.id)
+          .order('created_at', { ascending: false })
+          .limit(100)
 
-        let premiumUser = false
-        let latestSubscription = null
+        if (subscriptionError) throw subscriptionError
 
-        try {
-          const {
-            data: subscriptions,
-            error: subscriptionError,
-          } = await supabase
-            .from('subscriptions')
-            .select(
-              `
-              id,
-              plan,
-              started_at,
-              expires_at,
-              status,
-              created_at
-              `
-            )
-            .eq('user_id', profileData.id)
-            .order('created_at', {
-              ascending: false,
-            })
+        const now = Date.now()
 
-          if (subscriptionError) {
-            console.error(
-              'Subscription lookup error:',
-              subscriptionError
-            )
-          } else {
-            // -------------------------------------------------
-            // Find an actually active Premium subscription.
-            //
-            // Do NOT only inspect the newest subscription.
-            // A user may have an old expired subscription and
-            // a newer active Premium subscription.
-            // -------------------------------------------------
+        const activeSubscription = (subscriptions || []).find((item) => {
+          const plan = String(item?.plan || '').trim().toLowerCase()
+          const status = String(item?.status || '').trim().toLowerCase()
 
-            const now = new Date()
+          const isPremiumPlan = [
+            'premium',
+            'premium monthly',
+            'premium yearly',
+            'premium annual',
+          ].includes(plan)
 
-            const activePremiumSubscription =
-              (subscriptions || []).find((item) => {
-                const plan = String(
-                  item?.plan || ''
-                )
-                  .trim()
-                  .toLowerCase()
+          if (!isPremiumPlan || status !== 'active') return false
 
-                const status = String(
-                  item?.status || ''
-                )
-                  .trim()
-                  .toLowerCase()
-
-                const premiumPlan =
-                  plan === 'premium' ||
-                  plan === 'premium monthly' ||
-                  plan === 'premium yearly' ||
-                  plan === 'premium annual'
-
-                if (!premiumPlan) {
-                  return false
-                }
-
-                // ---------------------------------------------
-                // Status must be active
-                // ---------------------------------------------
-
-                if (status !== 'active') {
-                  return false
-                }
-
-                // ---------------------------------------------
-                // Check start date if one exists
-                // ---------------------------------------------
-
-                if (item.started_at) {
-                  const startedAt = new Date(
-                    item.started_at
-                  )
-
-                  if (
-                    !Number.isNaN(startedAt.getTime()) &&
-                    startedAt > now
-                  ) {
-                    return false
-                  }
-                }
-
-                // ---------------------------------------------
-                // Check expiry date if one exists
-                // ---------------------------------------------
-
-                if (item.expires_at) {
-                  const expiresAt = new Date(
-                    item.expires_at
-                  )
-
-                  if (
-                    !Number.isNaN(expiresAt.getTime()) &&
-                    expiresAt <= now
-                  ) {
-                    return false
-                  }
-                }
-
-                return true
-              })
-
-            if (activePremiumSubscription) {
-              premiumUser = true
-              latestSubscription =
-                activePremiumSubscription
-            } else {
-              // Keep the newest subscription for display/debugging
-              latestSubscription =
-                subscriptions?.[0] || null
-            }
+          if (item.started_at) {
+            const start = new Date(item.started_at).getTime()
+            if (!Number.isNaN(start) && start > now) return false
           }
-        } catch (subscriptionError) {
-          console.error(
-            'Premium verification error:',
-            subscriptionError
-          )
-        }
+
+          if (item.expires_at) {
+            const expiry = new Date(item.expires_at).getTime()
+            if (!Number.isNaN(expiry) && expiry <= now) return false
+          }
+
+          return true
+        })
 
         if (!mounted) return
 
-        setSubscription(
-          latestSubscription
-        )
-
-        setIsPremium(premiumUser)
-        setSubscriptionLoading(false)
-
-        console.log(
-          'OVERMATHS PREMIUM ACCESS:',
-          premiumUser
-        )
-
-        console.log(
-          'OVERMATHS SUBSCRIPTION:',
-          latestSubscription
-        )
-
-        // =====================================================
-        // CRITICAL:
-        // PREMIUM USERS MUST LEAVE /dashboard
-        // =====================================================
-
-        if (premiumUser) {
-          navigate('/premium', {
-            replace: true,
-          })
-
+        if (activeSubscription) {
+          navigate('/premium', { replace: true })
           return
         }
-
-        // =====================================================
-        // FREE USER DASHBOARD STATISTICS
-        // =====================================================
-
-        try {
-          const summary =
-            await getDashboardSummary(
-              authUserId
-            )
-
-          if (mounted) {
-            setDashboardData(summary)
-          }
-        } catch (dashboardError) {
-          console.error(
-            'Dashboard statistics error:',
-            dashboardError
-          )
-        } finally {
-          if (mounted) {
-            setDashboardLoading(false)
-          }
-        }
       } catch (error) {
-        console.error(
-          'Dashboard error:',
-          error
-        )
-      } finally {
+        console.error('Free dashboard access error:', error)
+
         if (mounted) {
-          setLoading(false)
+          setAccessError(
+            error?.message ||
+              'We could not verify your account. Please try again.',
+          )
         }
+      } finally {
+        if (mounted) setLoading(false)
       }
     }
 
@@ -276,1093 +220,353 @@ function Dashboard() {
     }
   }, [navigate])
 
-  // =========================================================
-  // LOADING
-  // =========================================================
+  // ---------------------------------------------------------
+  // ROTATING PREMIUM ADVERTISEMENTS
+  // ---------------------------------------------------------
 
-  if (loading || subscriptionLoading) {
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      setActiveAd((current) => (current + 1) % advertisements.length)
+    }, 6000)
+
+    return () => window.clearInterval(interval)
+  }, [])
+
+  // ---------------------------------------------------------
+  // LOADING AND ERROR STATES
+  // ---------------------------------------------------------
+
+  if (loading) {
     return (
-      <div className="dashboard-page dashboard-loading">
+      <div className="dashboard-page dashboard-state">
         <div className="dashboard-loader">
-          <div className="loader-orb"></div>
-
-          <p>
-            Preparing your learning space...
-          </p>
+          <div className="loader-orb" />
+          <p>Preparing your learning space...</p>
         </div>
       </div>
     )
   }
 
-  // =========================================================
-  // SAFETY
-  //
-  // If Premium detection somehow changes while this component
-  // is rendering, do not show the Free dashboard.
-  // =========================================================
-
-  if (isPremium) {
+  if (accessError) {
     return (
-      <div className="dashboard-page dashboard-loading">
-        <div className="dashboard-loader">
-          <div className="loader-orb"></div>
-
-          <p>
-            Opening your Premium Command Center...
-          </p>
+      <div className="dashboard-page dashboard-state">
+        <div className="dashboard-error-card">
+          <span className="error-symbol">!</span>
+          <h2>We couldn't open your dashboard</h2>
+          <p>{accessError}</p>
+          <button onClick={() => window.location.reload()}>
+            Try again
+          </button>
         </div>
       </div>
     )
   }
 
-  // =========================================================
-  // PROFILE
-  // =========================================================
+  const fullName = profile?.full_name || 'Student'
+  const firstName = fullName.trim().split(/\s+/)[0] || 'Student'
 
-  const fullName =
-    profile?.full_name || 'Student'
+  const isUniversity = profile?.learning_route === 'university'
+  const examName = isUniversity
+    ? 'University Learning'
+    : `${profile?.exam_type || 'UTME'} Preparation`
 
-  const firstName =
-    fullName.trim().split(' ')[0] || 'Student'
+  const openUpgrade = () => navigate('/premium-upgrade')
 
-  const examType =
-    profile?.exam_type || 'UTME'
-
-  const learningRoute =
-    profile?.learning_route || 'secondary'
-
-  const isUniversity =
-    learningRoute === 'university'
-
-  const routeTitle =
-    isUniversity
-      ? 'UNIVERSITY LEARNING COMMAND CENTRE'
-      : `${examType} PREPARATION COMMAND CENTRE`
-
-  const routeDescription =
-    isUniversity
-      ? 'Build stronger understanding across your university courses.'
-      : `Let's make today's ${examType} preparation count.`
-
-  // =========================================================
-  // DASHBOARD DATA
-  // =========================================================
-
-  const overview =
-    dashboardData?.overview || {}
-
-  const performance =
-    dashboardData?.performance || {}
-
-  const weaknesses =
-    dashboardData?.weaknesses || []
-
-  const strengths =
-    dashboardData?.strengths || []
-
-  const encouragement =
-    dashboardData?.encouragement || null
-
-  const questionsAnswered =
-    overview.questions_answered || 0
-
-  const accuracy =
-    overview.accuracy || 0
-
-  const studyStreak =
-    overview.study_streak || 0
-
-  const examReadiness =
-    overview.exam_readiness || 0
-
-  // =========================================================
-  // ACTIONS
-  // =========================================================
-
-  const handleStartPractice = () => {
-    navigate('/practice')
+  const openFeature = (feature) => {
+    setSelectedFeature(feature)
   }
-
-  const handlePremiumAction = () => {
-    // Free users always go to the upgrade page.
-    navigate('/premium-upgrade')
-  }
-
-  // =========================================================
-  // RENDER
-  // =========================================================
 
   return (
     <div className="dashboard-page">
 
-      {/* =====================================================
-          TOP NAVIGATION
-      ===================================================== */}
+      {/* HEADER */}
 
       <header className="dashboard-header">
-
-        <div className="dashboard-brand">
-          <img
-            src="/src/assets/overmaths-logo.png"
-            alt="Overmaths"
-          />
-        </div>
-
-        <nav className="dashboard-nav">
-
-          <button
-            type="button"
-            className="active"
-            onClick={() =>
-              navigate('/dashboard')
-            }
-          >
-            Dashboard
-          </button>
-
-          <button
-            type="button"
-            onClick={() =>
-              navigate('/practice')
-            }
-          >
-            Practice
-          </button>
-
-          <button
-            type="button"
-            onClick={() =>
-              navigate('/dashboard')
-            }
-          >
-            Progress
-          </button>
-
-          <button
-            type="button"
-            onClick={() =>
-              navigate('/student-profile')
-            }
-          >
-            Profile
-          </button>
-
-        </nav>
-
         <button
-          type="button"
-          className="dashboard-profile"
-          onClick={() =>
-            navigate('/student-profile')
-          }
+          className="dashboard-brand"
+          onClick={() => navigate('/dashboard')}
+          aria-label="Overmaths dashboard"
         >
-          <span className="profile-avatar">
-            {firstName.charAt(0).toUpperCase()}
-          </span>
-
-          <span className="profile-name">
-            {firstName}
-          </span>
-
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-          >
-            <path
-              d="M6 9l6 6 6-6"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
+          <img src="/images/overmaths-logo.png" alt="Overmaths" />
         </button>
 
-      </header>
+        <div className="dashboard-header-right">
+          <span className="free-plan-label">FREE PLAN</span>
 
-      {/* =====================================================
-          MAIN
-      ===================================================== */}
+          <button
+            type="button"
+            className="dashboard-profile"
+            onClick={() => navigate('/student-profile')}
+            aria-label="Open student profile"
+          >
+            <span className="profile-avatar">
+              {firstName.charAt(0).toUpperCase()}
+            </span>
+            <span className="profile-name">{firstName}</span>
+            <span className="profile-chevron">⌄</span>
+          </button>
+        </div>
+      </header>
 
       <main className="dashboard-main">
 
-        {/* ===================================================
-            WELCOME
-        =================================================== */}
+        {/* WELCOME */}
 
         <section className="dashboard-welcome">
-
           <div>
-
-            <p className="dashboard-eyebrow">
-              {routeTitle}
-            </p>
-
+            <p className="dashboard-eyebrow">STUDENT LEARNING SPACE</p>
             <h1>
-              Welcome back,
-              <span> {firstName}.</span>
+              Welcome back, <span>{firstName}.</span>
             </h1>
-
             <p className="dashboard-subtitle">
-              {routeDescription}
+              Your {examName} journey continues here.
             </p>
-
           </div>
 
           <div className="welcome-status">
-
-            <span className="status-dot"></span>
-
-            Ready to learn
-
+            <span className="status-dot" />
+            Free membership
           </div>
-
         </section>
 
-        {/* ===================================================
-            COACH
-        =================================================== */}
-
-        {encouragement &&
-          !dashboardLoading && (
-            <section className="dashboard-section">
-
-              <div className="mission-card">
-
-                <div className="mission-icon maths-icon">
-                  ↑
-                </div>
-
-                <div className="mission-info">
-
-                  <span>
-                    OVERMATHS COACH
-                  </span>
-
-                  <strong>
-                    {encouragement.title}
-                  </strong>
-
-                  <p>
-                    {encouragement.message}
-                  </p>
-
-                </div>
-
-              </div>
-
-            </section>
-          )}
-
-        {/* ===================================================
-            PREMIUM ADVERTISEMENT
-        =================================================== */}
+        {/* FIRST PREMIUM ADVERTISEMENT */}
 
         <section className="premium-ad-card">
+          <div className="premium-ad-content" key={activeAd}>
+            <span className="premium-ad-badge">
+              ✦ OVERMATHS PREMIUM
+            </span>
 
-          <div className="premium-ad-glow glow-one"></div>
-          <div className="premium-ad-glow glow-two"></div>
+            <p className="premium-ad-eyebrow">
+              {advertisements[activeAd].eyebrow}
+            </p>
 
-          <div className="premium-ad-content">
+            <h2>
+              {advertisements[activeAd].title}
+              <span>{advertisements[activeAd].highlight}</span>
+            </h2>
 
-            <div className="premium-ad-badge">
-              <span className="premium-star">
-                ✦
-              </span>
-
-              OVERMATHS PREMIUM
-            </div>
-
-            <div className="premium-ad-slider">
-
-              <div className="premium-ad-slide active">
-
-                <small>
-                  IMAGINE THIS
-                </small>
-
-                <h2>
-                  Know exactly
-                  <span>
-                    {' '}what to study next.
-                  </span>
-                </h2>
-
-                <p>
-                  Premium turns your practice history
-                  into a personalized preparation strategy.
-                </p>
-
-              </div>
-
-              <div className="premium-ad-slide">
-
-                <small>
-                  SEE YOUR WEAKNESSES
-                </small>
-
-                <h2>
-                  Stop guessing
-                  <span>
-                    {' '}where you're losing marks.
-                  </span>
-                </h2>
-
-                <p>
-                  Discover the topics that deserve
-                  your attention before exam day.
-                </p>
-
-              </div>
-
-              <div className="premium-ad-slide">
-
-                <small>
-                  PREPARE WITH PURPOSE
-                </small>
-
-                <h2>
-                  Turn your exam date
-                  <span>
-                    {' '}into a strategy.
-                  </span>
-                </h2>
-
-                <p>
-                  Build focused preparation around
-                  the time you actually have.
-                </p>
-
-              </div>
-
-            </div>
-
-            <div className="premium-ad-features">
-
-              <div>
-                <strong>◷</strong>
-                <span>Exam Planner</span>
-              </div>
-
-              <div>
-                <strong>◈</strong>
-                <span>Smart Analytics</span>
-              </div>
-
-              <div>
-                <strong>⚡</strong>
-                <span>Daily Missions</span>
-              </div>
-
-              <div>
-                <strong>✦</strong>
-                <span>AI Coaching</span>
-              </div>
-
-            </div>
+            <p className="premium-ad-description">
+              {advertisements[activeAd].description}
+            </p>
 
             <button
               type="button"
               className="premium-ad-button"
-              onClick={handlePremiumAction}
+              onClick={openUpgrade}
             >
-              Unlock Premium
-
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-              >
-                <path
-                  d="M5 12h14M13 6l6 6-6 6"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-
+              Explore Premium <span>→</span>
             </button>
 
-            <span className="premium-ad-note">
-              Unlock the full Overmaths preparation experience.
-            </span>
-
-          </div>
-
-          <div className="premium-ad-visual">
-
-            <div className="ad-orbit orbit-a"></div>
-            <div className="ad-orbit orbit-b"></div>
-
-            <div className="ad-core">
-
-              <span>✦</span>
-
-              <strong>
-                PREMIUM
-              </strong>
-
-              <small>
-                YOUR ADVANTAGE
-              </small>
-
+            <div className="premium-ad-dots" aria-label="Advertisement slides">
+              {advertisements.map((ad, index) => (
+                <button
+                  key={ad.eyebrow}
+                  type="button"
+                  className={activeAd === index ? 'active' : ''}
+                  onClick={() => setActiveAd(index)}
+                  aria-label={`Show advertisement ${index + 1}`}
+                />
+              ))}
             </div>
-
           </div>
 
+          <div className="premium-ad-visual" aria-hidden="true">
+            <div className="ad-orbit orbit-a" />
+            <div className="ad-orbit orbit-b" />
+            <div className="ad-core">
+              <span>✦</span>
+              <strong>PREMIUM</strong>
+              <small>YOUR ADVANTAGE</small>
+            </div>
+            <span className="ad-floating-tag tag-one">SMART STUDY</span>
+            <span className="ad-floating-tag tag-two">YOUR NEXT LEVEL</span>
+          </div>
         </section>
 
-        {/* ===================================================
-            TODAY'S MISSION
-        =================================================== */}
+        {/* LIMITED FREE ACCESS */}
 
         <section className="dashboard-section">
-
           <div className="section-heading">
-
             <div>
+              <p className="section-kicker">YOUR AVAILABLE ACCESS</p>
+              <h2>Continue Learning</h2>
+            </div>
+            <span className="section-note">FREE ACCESS</span>
+          </div>
 
-              <p className="section-kicker">
-                FOCUS FOR TODAY
+          <button
+            type="button"
+            className="free-practice-card"
+            onClick={() => navigate('/practice')}
+          >
+            <div className="free-practice-icon">✎</div>
+            <div className="free-practice-copy">
+              <span>AVAILABLE ON YOUR PLAN</span>
+              <strong>Practice Questions</strong>
+              <p>
+                Continue practising and strengthen your understanding
+                with the available free practice experience.
               </p>
-
-              <h2>
-                Today's Mission
-              </h2>
-
             </div>
-
-            <span className="mission-count">
-              READY WHEN YOU ARE
-            </span>
-
-          </div>
-
-          <div className="mission-grid">
-
-            <div className="mission-card">
-
-              <div className="mission-icon physics-icon">
-                ?
-              </div>
-
-              <div className="mission-info">
-
-                <span>
-                  THINK FIRST
-                </span>
-
-                <strong>
-                  Understand before you answer.
-                </strong>
-
-                <p>
-                  The fastest way to improve is to
-                  understand why an answer is correct.
-                </p>
-
-              </div>
-
-            </div>
-
-            <div className="mission-card">
-
-              <div className="mission-icon maths-icon">
-                ↑
-              </div>
-
-              <div className="mission-info">
-
-                <span>
-                  BUILD YOUR EDGE
-                </span>
-
-                <strong>
-                  Turn mistakes into progress.
-                </strong>
-
-                <p>
-                  Every mistake reveals something
-                  your next practice session can improve.
-                </p>
-
-              </div>
-
-            </div>
-
-            <div className="mission-card">
-
-              <div className="mission-icon english-icon">
-                ✓
-              </div>
-
-              <div className="mission-info">
-
-                <span>
-                  EXAM MINDSET
-                </span>
-
-                <strong>
-                  Accuracy first. Speed follows.
-                </strong>
-
-                <p>
-                  Train your understanding now so
-                  pressure feels easier when the real exam arrives.
-                </p>
-
-              </div>
-
-            </div>
-
-          </div>
-
-          <div className="dashboard-action-center">
-
-            <button
-              type="button"
-              className="premium-button"
-              onClick={handleStartPractice}
-            >
-              Start Practicing
-
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-              >
-                <path
-                  d="M5 12h14M13 6l6 6-6 6"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-
-            </button>
-
-          </div>
-
+            <span className="free-practice-arrow">→</span>
+          </button>
         </section>
 
-        {/* ===================================================
-            STATISTICS
-        =================================================== */}
+        {/* SECOND ADVERTISEMENT */}
 
-        <section className="stats-grid">
-
-          <div className="stat-card">
-
-            <span className="stat-label">
-              QUESTIONS ANSWERED
-            </span>
-
-            <strong>
-              {dashboardLoading
-                ? '—'
-                : questionsAnswered}
-            </strong>
-
+        <section className="inline-premium-promo">
+          <div>
+            <span>✦ A BETTER WAY TO PREPARE</span>
+            <h2>
+              Don't just study.
+              <strong>Study with a strategy.</strong>
+            </h2>
             <p>
-              {questionsAnswered > 0
-                ? 'Questions completed so far'
-                : 'Start your first mission'}
+              Unlock the tools that help you understand your progress
+              and prepare with purpose.
             </p>
-
           </div>
-
-          <div className="stat-card">
-
-            <span className="stat-label">
-              ACCURACY
-            </span>
-
-            <strong>
-              {dashboardLoading
-                ? '—'
-                : `${accuracy}%`}
-            </strong>
-
-            <p>
-              Your average performance
-            </p>
-
-          </div>
-
-          <div className="stat-card">
-
-            <span className="stat-label">
-              STUDY STREAK
-            </span>
-
-            <strong>
-              {dashboardLoading
-                ? '—'
-                : studyStreak}
-
-              {!dashboardLoading && (
-                <small> days</small>
-              )}
-            </strong>
-
-            <p>
-              Build your consistency
-            </p>
-
-          </div>
-
-          <div className="stat-card">
-
-            <span className="stat-label">
-              EXAM READINESS
-            </span>
-
-            <strong>
-              {dashboardLoading
-                ? '—'
-                : `${examReadiness}%`}
-            </strong>
-
-            <p>
-              Based on your practice
-            </p>
-
-          </div>
-
+          <button type="button" onClick={openUpgrade}>
+            Upgrade now <span>→</span>
+          </button>
         </section>
 
-        {/* ===================================================
-            PERFORMANCE + WEAK AREAS
-        =================================================== */}
+        {/* LOCKED FEATURES */}
 
-        <section className="dashboard-lower-grid">
+        <section className="dashboard-section locked-section">
+          <div className="section-heading">
+            <div>
+              <p className="section-kicker">THE COMPLETE EXPERIENCE</p>
+              <h2>Explore Premium Features</h2>
+              <p className="locked-intro">
+                Select a feature to discover what you can unlock with Premium.
+              </p>
+            </div>
+            <span className="locked-label">PREMIUM ACCESS</span>
+          </div>
 
-          <div className="dashboard-panel performance-panel">
-
-            <div className="panel-heading">
-
-              <div>
-
-                <p className="section-kicker">
-                  YOUR JOURNEY
-                </p>
-
-                <h2>
-                  Performance
-                </h2>
-
-              </div>
-
+          <div className="locked-feature-grid">
+            {lockedFeatures.map((feature) => (
               <button
                 type="button"
-                className="panel-link"
-                onClick={() =>
-                  navigate('/dashboard')
-                }
+                className="locked-feature-card"
+                key={feature.id}
+                onClick={() => openFeature(feature)}
               >
-                View details
+                <span className="locked-feature-icon">{feature.icon}</span>
+                <span className="locked-feature-category">
+                  {feature.category}
+                </span>
+                <strong>{feature.name}</strong>
+                <span className="locked-feature-footer">
+                  <span>Explore feature</span>
+                  <span className="locked-feature-arrow">→</span>
+                </span>
+                <span className="locked-feature-lock">✦</span>
               </button>
-
-            </div>
-
-            <div className="chart-placeholder">
-
-              <div className="chart-empty">
-
-                <div className="chart-circle">
-
-                  <span>
-                    {dashboardLoading
-                      ? '—'
-                      : `${accuracy}%`}
-                  </span>
-
-                </div>
-
-                <strong>
-                  {dashboardLoading
-                    ? 'Loading your performance...'
-                    : accuracy > 0
-                      ? 'Your performance is being tracked.'
-                      : 'Your progress starts here.'}
-                </strong>
-
-                <p>
-                  {dashboardLoading
-                    ? 'Preparing your learning statistics.'
-                    : performance.trend > 0
-                      ? `You're improving. Your latest score is ${performance.trend}% higher than your previous attempt.`
-                      : performance.trend < 0
-                        ? `Your latest score dropped by ${Math.abs(performance.trend)}%. Use your weak areas as your next study guide.`
-                        : 'Complete more practice sessions to reveal your performance trend.'}
-                </p>
-
-              </div>
-
-            </div>
-
+            ))}
           </div>
-
-          <div className="dashboard-panel">
-
-            <div className="panel-heading">
-
-              <div>
-
-                <p className="section-kicker">
-                  SMART INSIGHT
-                </p>
-
-                <h2>
-                  Areas to Improve
-                </h2>
-
-              </div>
-
-            </div>
-
-            <div className="empty-insight">
-
-              <div className="insight-icon">
-
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                >
-                  <path
-                    d="M12 3v18M3 12h18"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                  />
-                </svg>
-
-              </div>
-
-              {dashboardLoading ? (
-                <>
-                  <strong>
-                    Analysing your performance...
-                  </strong>
-
-                  <p>
-                    Overmaths is looking for the topics
-                    that need your attention.
-                  </p>
-                </>
-              ) : weaknesses.length === 0 ? (
-                <>
-                  <strong>
-                    No major weak areas yet.
-                  </strong>
-
-                  <p>
-                    Keep practising. Overmaths will identify
-                    topics that need attention as more answers
-                    are recorded.
-                  </p>
-                </>
-              ) : (
-                <>
-                  <strong>
-                    Here's where you can improve.
-                  </strong>
-
-                  <div
-                    style={{
-                      width: '100%',
-                      marginTop: '12px',
-                    }}
-                  >
-                    {weaknesses.map((item) => (
-                      <div
-                        key={`${item.subject}-${item.topic}`}
-                        style={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                          padding: '8px 0',
-                          borderBottom:
-                            '1px solid rgba(255,255,255,0.08)',
-                        }}
-                      >
-                        <span>
-                          {item.topic}
-                        </span>
-
-                        <strong>
-                          {item.accuracy}%
-                        </strong>
-                      </div>
-                    ))}
-                  </div>
-                </>
-              )}
-
-            </div>
-
-          </div>
-
         </section>
 
-        {/* ===================================================
-            STRONG AREAS
-        =================================================== */}
+        {/* THIRD ADVERTISEMENT */}
 
-        {!dashboardLoading &&
-          strengths.length > 0 && (
-            <section className="dashboard-section">
-
-              <div className="section-heading">
-
-                <div>
-
-                  <p className="section-kicker">
-                    YOUR ADVANTAGE
-                  </p>
-
-                  <h2>
-                    Strong Areas
-                  </h2>
-
-                </div>
-
-              </div>
-
-              <div className="mission-grid">
-
-                {strengths.map((item) => (
-                  <div
-                    className="mission-card"
-                    key={`${item.subject}-${item.topic}`}
-                  >
-
-                    <div className="mission-icon english-icon">
-                      ✓
-                    </div>
-
-                    <div className="mission-info">
-
-                      <span>
-                        {item.accuracy}% ACCURACY
-                      </span>
-
-                      <strong>
-                        {item.topic}
-                      </strong>
-
-                      <p>
-                        You're showing strong performance
-                        in this area. Keep it sharp.
-                      </p>
-
-                    </div>
-
-                  </div>
-                ))}
-
-              </div>
-
-            </section>
-          )}
-
-        {/* ===================================================
-            PREMIUM BENEFITS
-        =================================================== */}
-
-        <section className="premium-benefit-section">
-
-          <div className="section-heading">
-
-            <div>
-
-              <p className="section-kicker">
-                GO BEYOND PRACTICE
-              </p>
-
-              <h2>
-                What Premium unlocks
-              </h2>
-
-            </div>
-
+        <section className="premium-wide-banner">
+          <div className="banner-decoration">✦</div>
+          <div>
+            <span>YOUR NEXT LEVEL STARTS HERE</span>
+            <h2>Make your preparation count.</h2>
+            <p>
+              Get more from every question, every revision session
+              and every day before your examination.
+            </p>
           </div>
-
-          <div className="premium-benefit-grid">
-
-            <div className="premium-benefit-card">
-              <span>◷</span>
-              <strong>Exam Planner</strong>
-              <p>
-                Build preparation around your
-                actual exam date.
-              </p>
-            </div>
-
-            <div className="premium-benefit-card">
-              <span>◈</span>
-              <strong>Smart Analytics</strong>
-              <p>
-                Understand your performance
-                beyond a simple score.
-              </p>
-            </div>
-
-            <div className="premium-benefit-card">
-              <span>⚡</span>
-              <strong>Personal Missions</strong>
-              <p>
-                Know what deserves your attention
-                each day.
-              </p>
-            </div>
-
-            <div className="premium-benefit-card">
-              <span>✦</span>
-              <strong>Overmaths Coach</strong>
-              <p>
-                Get intelligent guidance based
-                on your preparation.
-              </p>
-            </div>
-
-          </div>
-
+          <button type="button" onClick={openUpgrade}>
+            Unlock the full experience <span>→</span>
+          </button>
         </section>
 
-        {/* ===================================================
-            NEXT MOVE
-        =================================================== */}
-
-        <section className="dashboard-section">
-
-          <div className="section-heading">
-
-            <div>
-
-              <p className="section-kicker">
-                KEEP MOVING
-              </p>
-
-              <h2>
-                Your Next Move
-              </h2>
-
-            </div>
-
-          </div>
-
-          <div className="practice-grid">
-
-            <button
-              type="button"
-              className="practice-card"
-              onClick={handleStartPractice}
-            >
-
-              <span>
-                PRACTICE SMARTER
-              </span>
-
-              <strong>
-                Build a session around what you need.
-              </strong>
-
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-              >
-                <path
-                  d="M5 12h14M13 6l6 6-6 6"
-                  stroke="currentColor"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2"
-                />
-              </svg>
-
-            </button>
-
-            <button
-              type="button"
-              className="practice-card"
-              onClick={handleStartPractice}
-            >
-
-              <span>
-                CHALLENGE YOURSELF
-              </span>
-
-              <strong>
-                Don't practise only what you already know.
-              </strong>
-
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-              >
-                <path
-                  d="M5 12h14M13 6l6 6-6 6"
-                  stroke="currentColor"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2"
-                />
-              </svg>
-
-            </button>
-
-            <button
-              type="button"
-              className="practice-card"
-              onClick={handleStartPractice}
-            >
-
-              <span>
-                READY FOR MORE?
-              </span>
-
-              <strong>
-                Choose your subject, topic and challenge.
-              </strong>
-
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-              >
-                <path
-                  d="M5 12h14M13 6l6 6-6 6"
-                  stroke="currentColor"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2"
-                />
-              </svg>
-
-            </button>
-
-          </div>
-
-        </section>
+        {/* FOOTER */}
 
       </main>
 
-      {/* =====================================================
-          FOOTER
-      ===================================================== */}
-
       <footer className="dashboard-footer">
-
-        <span>
-          © 2026 Overmaths
-        </span>
-
-        <span>
-          Learn smarter. Prepare better.
-        </span>
-
+        <span>© 2026 Overmaths</span>
+        <span>Learn smarter. Prepare better.</span>
       </footer>
 
+      {/* FULL-SCREEN FEATURE INFORMATION */}
+
+      {selectedFeature && (
+        <div
+          className="feature-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="feature-overlay-title"
+        >
+          <div className="feature-overlay-header">
+            <button
+              type="button"
+              className="overlay-brand"
+              onClick={() => setSelectedFeature(null)}
+            >
+              <img src="/images/overmaths-logo.png" alt="Overmaths" />
+            </button>
+
+            <button
+              type="button"
+              className="overlay-close"
+              onClick={() => setSelectedFeature(null)}
+              aria-label="Close feature information"
+            >
+              ×
+            </button>
+          </div>
+
+          <div className="feature-overlay-content">
+            <span className="overlay-premium-label">
+              ✦ OVERMATHS PREMIUM FEATURE
+            </span>
+
+            <div className="overlay-feature-icon">
+              {selectedFeature.icon}
+            </div>
+
+            <p className="section-kicker">
+              {selectedFeature.category}
+            </p>
+
+            <h1 id="feature-overlay-title">
+              {selectedFeature.name}
+            </h1>
+
+            <p className="overlay-description">
+              {selectedFeature.description}
+            </p>
+
+            <div className="overlay-benefit">
+              <span>YOUR ADVANTAGE</span>
+              <strong>{selectedFeature.benefit}</strong>
+            </div>
+
+            <button
+              type="button"
+              className="overlay-upgrade-button"
+              onClick={openUpgrade}
+            >
+              Unlock this feature <span>→</span>
+            </button>
+
+            <button
+              type="button"
+              className="overlay-back-button"
+              onClick={() => setSelectedFeature(null)}
+            >
+              Back to dashboard
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
