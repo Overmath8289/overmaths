@@ -578,6 +578,9 @@ const examEnvironment = useMemo(
     Number(initialSavedAttempt?.currentIndex) || 0
   );
 
+  const [transitionDirection, setTransitionDirection] =
+  useState("next");
+
   const [activeSubject, setActiveSubject] = useState(
     initialSavedAttempt?.activeSubject || ""
   );
@@ -1352,28 +1355,32 @@ const examEnvironment = useMemo(
   /*
     QUESTION NAVIGATION
   */
+const goToQuestion = (index) => {
+  if (
+    index < 0 ||
+    index >= questions.length ||
+    submitting ||
+    index === currentIndex
+  ) {
+    return;
+  }
 
-  const goToQuestion = (index) => {
-    if (
-      index < 0 ||
-      index >= questions.length ||
-      submitting
-    ) {
-      return;
-    }
+  setTransitionDirection(
+    index > currentIndex ? "next" : "previous"
+  );
 
-    setCurrentIndex(index);
+  setCurrentIndex(index);
 
-    if (isMyExam) {
-      const nextSubject = normalizeText(
-        displaySubject(
-          questions[index]?.subject || subject
-        )
-      );
+  if (isMyExam) {
+    const nextSubject = normalizeText(
+      displaySubject(
+        questions[index]?.subject || subject
+      )
+    );
 
-      setActiveSubject(nextSubject);
-    }
-  };
+    setActiveSubject(nextSubject);
+  }
+};
 
   const selectSubject = (section) => {
     if (!section || submitting) return;
@@ -2237,6 +2244,12 @@ const examEnvironment = useMemo(
           )}
 
           <div className="pq-question-card">
+            <div
+              className="pq-question-stage"
+              key={currentIndex}
+              data-direction={transitionDirection}>
+
+              </div>
             <div className="pq-question-card-top">
               <div className="pq-question-tags">
                 <span className="pq-question-number">
@@ -2467,7 +2480,9 @@ const examEnvironment = useMemo(
                   Submit quiz
                 </button>
               )}
-            </div>
+          </div>
+          </div>
+
           </div>
 
           <div className="pq-bottom-note">
