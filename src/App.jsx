@@ -48,6 +48,7 @@ import PremiumWorkspaceLayout from './pages/PremiumWorkspaceLayout'
 import PerformanceReadiness from './pages/PerformanceReadiness'
 import MissedQuestions from './aistudycoach/MissedQuestions'
 import DailyMission from './aistudycoach/dailymission/DailyMission'
+import PaymentCallback from './pages/PaymentCallback'
 
 // ============================================================
 // ADMIN
@@ -339,6 +340,20 @@ function App() {
             </ProtectedRoute>
           }
         />
+
+
+
+
+        {/* PAYSTACK PAYMENT CALLBACK */}
+
+<Route
+  path="/payment/callback"
+  element={
+    <ProtectedRoute user={user} loading={authLoading}>
+      <PaymentCallback />
+    </ProtectedRoute>
+  }
+/>
 
         {/* ==================================================
             PREMIUM WORKSPACE

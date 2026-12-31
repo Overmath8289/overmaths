@@ -1,8 +1,10 @@
+
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { supabase } from '../supabaseClient'
 import {
-  getCurrentPremiumStatus,
+  hasPremiumAccess,
+  getSubscriptionPricing,
+  initializeSubscriptionPayment,
 } from '../services/subscriptionApi'
 import './PremiumUpgrade.css'
 
@@ -12,224 +14,109 @@ function PremiumUpgrade() {
   const [checking, setChecking] = useState(true)
   const [isPremium, setIsPremium] = useState(false)
   const [subscription, setSubscription] = useState(null)
-
-  // ============================================================
-  // CHECK CURRENT USER'S PREMIUM STATUS
-  // ============================================================
+  const [pricing, setPricing] = useState(null)
+  const [pageError, setPageError] = useState('')
+  const [paymentLoading, setPaymentLoading] = useState(false)
 
   useEffect(() => {
     let mounted = true
 
-    async function checkPremiumStatus() {
+    async function loadPage() {
       try {
-        // --------------------------------------------------------
-        // 1. GET CURRENT LOGIN SESSION
-        // --------------------------------------------------------
+        const [access, price] = await Promise.all([
+          hasPremiumAccess(),
+          getSubscriptionPricing(),
+        ])
 
-        const {
-          data: {
-            session,
-          },
-        } = await supabase.auth.getSession()
+        if (!mounted) return
 
-        if (!session?.user) {
-          if (mounted) {
-            setChecking(false)
-          }
-
-          return
+        if (access.error) {
+          throw new Error(access.error)
         }
 
-        console.log(
-          'PREMIUM UPGRADE - AUTH USER:',
-          session.user.id
-        )
-
-        // --------------------------------------------------------
-        // 2. GET DATABASE USER
-        //
-        // auth.users.id
-        //       ↓
-        // users.auth_user_id
-        //       ↓
-        // users.id
-        //       ↓
-        // subscriptions.user_id
-        // --------------------------------------------------------
-
-        const {
-          data: profile,
-          error: profileError,
-        } = await supabase
-          .from('users')
-          .select('id')
-          .eq(
-            'auth_user_id',
-            session.user.id
-          )
-          .maybeSingle()
-
-        if (profileError) {
-          console.error(
-            'PREMIUM UPGRADE PROFILE ERROR:',
-            profileError
-          )
-
-          if (mounted) {
-            setChecking(false)
-          }
-
-          return
-        }
-
-        if (!profile) {
-          console.log(
-            'No database profile found.'
-          )
-
-          if (mounted) {
-            setChecking(false)
-          }
-
-          return
-        }
-
-        console.log(
-          'PREMIUM UPGRADE DATABASE USER:',
-          profile.id
-        )
-
-        // --------------------------------------------------------
-        // 3. CHECK PREMIUM SUBSCRIPTION
-        // --------------------------------------------------------
-
-        const result =
-          await getCurrentPremiumStatus(
-            profile.id
-          )
-
-        console.log(
-          'PREMIUM UPGRADE STATUS:',
-          result
-        )
-
-        if (mounted) {
-          setIsPremium(
-            result.isPremium
-          )
-
-          setSubscription(
-            result.subscription
-          )
-
-          setChecking(false)
-        }
-
+        setIsPremium(access.isPremium)
+        setSubscription(access.subscription)
+        setPricing(price)
       } catch (error) {
-        console.error(
-          'PREMIUM UPGRADE CHECK ERROR:',
-          error
-        )
+        console.error('Premium upgrade loading error:', error)
 
         if (mounted) {
-          setChecking(false)
+          setPageError(error.message || 'Unable to load subscription details.')
         }
+      } finally {
+        if (mounted) setChecking(false)
       }
     }
 
-    checkPremiumStatus()
+    loadPage()
 
     return () => {
       mounted = false
     }
   }, [])
 
-  // ============================================================
-  // SUBSCRIBE
-  // ============================================================
+  async function handleSubscribe() {
+    if (paymentLoading || isPremium) return
 
-  const handleSubscribe = (plan) => {
-    console.log(
-      'SELECTED PREMIUM PLAN:',
-      plan
-    )
+    setPaymentLoading(true)
+    setPageError('')
 
-    /*
-      PAYMENT WILL BE CONNECTED HERE.
+    try {
+      const result = await initializeSubscriptionPayment()
 
-      Future flow:
+      if (result.complimentary) {
+        navigate('/premium', { replace: true })
+        return
+      }
 
-      1. Create payment
-      2. Redirect to payment provider
-      3. Verify payment
-      4. Create/update subscription
-      5. Redirect to /premium
-    */
+      if (!result.authorization_url || !result.reference) {
+        throw new Error('Paystack did not provide a valid checkout session.')
+      }
 
-    if (isPremium) {
-      navigate('/premium', {
-        replace: true,
-      })
-
-      return
+      // Paystack hosts and processes the actual payment.
+      window.location.assign(result.authorization_url)
+    } catch (error) {
+      console.error('Subscription initialization failed:', error)
+      setPageError(
+        error.message || 'Unable to start payment. Please try again.'
+      )
+      setPaymentLoading(false)
     }
-
-    console.log(
-      'FREE STUDENT SELECTED:',
-      plan
-    )
   }
 
-  // ============================================================
-  // LOADING
-  // ============================================================
+  const formatPrice = (price, currency = 'NGN') => {
+    return new Intl.NumberFormat('en-NG', {
+      style: 'currency',
+      currency,
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(price)
+  }
 
   if (checking) {
     return (
       <div className="premium-upgrade-page">
-
         <div className="premium-upgrade-container">
-
           <div className="premium-upgrade-badge">
             OVERMATHS PREMIUM
           </div>
-
-          <h1>
-            Checking your Premium status...
-          </h1>
-
+          <h1>Preparing your Premium experience...</h1>
           <p className="premium-upgrade-description">
-            Please wait while we verify your account.
+            Verifying your account and subscription details.
           </p>
-
         </div>
-
       </div>
     )
   }
 
-  // ============================================================
-  // PAGE
-  // ============================================================
-
   return (
     <div className="premium-upgrade-page">
-
-      <div className="premium-upgrade-glow"></div>
+      <div className="premium-upgrade-glow" />
 
       <div className="premium-upgrade-container">
-
-        {/* ======================================================
-            BADGE
-        ====================================================== */}
-
         <div className="premium-upgrade-badge">
           OVERMATHS PREMIUM
         </div>
-
-        {/* ======================================================
-            HEADING
-        ====================================================== */}
 
         <h1>
           Your preparation
@@ -242,20 +129,13 @@ function PremiumUpgrade() {
           your exam, your performance and your progress.
         </p>
 
-        {/* ======================================================
-            PREMIUM STUDENT STATUS
-        ====================================================== */}
-
         {isPremium && (
           <div className="premium-current-status">
-
             <div className="premium-current-status-badge">
-              ✓ PREMIUM ACTIVE
+              PREMIUM ACTIVE
             </div>
 
-            <h2>
-              You are already a Premium student.
-            </h2>
+            <h2>You are already a Premium student.</h2>
 
             <p>
               Your Premium access is currently active.
@@ -264,192 +144,125 @@ function PremiumUpgrade() {
 
             {subscription?.expires_at && (
               <p className="premium-expiry">
-
                 Premium access expires on{' '}
-
                 <strong>
-                  {new Date(
-                    subscription.expires_at
-                  ).toLocaleDateString()}
+                  {new Date(subscription.expires_at).toLocaleDateString()}
                 </strong>
-
               </p>
             )}
 
             <button
               className="premium-upgrade-button"
-              onClick={() =>
-                navigate('/premium')
-              }
+              onClick={() => navigate('/premium')}
             >
-              Continue to Premium
-              <span>→</span>
+              Continue to Premium <span>→</span>
             </button>
-
           </div>
         )}
 
-        {/* ======================================================
-            FEATURES
-        ====================================================== */}
-
         <div className="premium-feature-grid">
-
           <div>
             <span>🎯</span>
-
-            <strong>
-              Personal Exam Plan
-            </strong>
-
+            <strong>Personal Exam Plan</strong>
             <p>
-              Build a preparation journey around
-              your target exam.
+              Build a preparation journey around your target exam.
+            </p>
+          </div>
+
+          <div>
+            <span>◆</span>
+            <strong>Advanced Practice</strong>
+            <p>
+              Practice more questions and focus on areas that need attention.
             </p>
           </div>
 
           <div>
             <span>◈</span>
-
-            <strong>
-              Advanced Practice
-            </strong>
-
+            <strong>Performance Intelligence</strong>
             <p>
-              Practice more questions and focus
-              on areas that need attention.
-            </p>
-          </div>
-
-          <div>
-            <span>▥</span>
-
-            <strong>
-              Performance Intelligence
-            </strong>
-
-            <p>
-              Understand your accuracy, progress
-              and weak topics.
+              Understand your accuracy, progress and weak topics.
             </p>
           </div>
 
           <div>
             <span>⚡</span>
-
-            <strong>
-              Daily Missions
-            </strong>
-
+            <strong>Daily Missions</strong>
             <p>
-              Stay consistent with structured
-              daily preparation.
+              Stay consistent with structured daily preparation.
             </p>
           </div>
-
         </div>
-
-        {/* ======================================================
-            PRICING
-            ONLY SHOW SUBSCRIPTION OPTIONS TO FREE STUDENTS
-        ====================================================== */}
 
         {!isPremium && (
           <div className="premium-pricing-grid">
-
-            {/* MONTHLY */}
-
-            <div className="premium-price-card">
-
-              <span className="price-label">
-                MONTHLY
-              </span>
-
-              <h2>
-                Premium Monthly
-              </h2>
-
-              <p>
-                Flexible access to the full
-                Premium experience.
-              </p>
-
-              <button
-                className="premium-upgrade-button"
-                onClick={() =>
-                  handleSubscribe(
-                    'premium monthly'
-                  )
-                }
-              >
-                Subscribe Monthly
-
-                <span>
-                  →
-                </span>
-              </button>
-
-            </div>
-
-            {/* ANNUAL */}
-
             <div className="premium-price-card featured">
-
               <span className="price-label">
-                ANNUAL
+                YOUR PREMIUM PLAN
               </span>
 
-              <h2>
-                Premium Annual
-              </h2>
+              <h2>Overmaths Premium</h2>
 
               <p>
-                Full Premium access for your
-                entire preparation journey.
+                Full access to the Overmaths Premium learning
+                and examination preparation experience.
               </p>
+
+              {pricing && (
+                <>
+                  <div className="premium-live-price">
+                    {formatPrice(pricing.price, pricing.currency)}
+                  </div>
+
+                  <p className="premium-duration">
+                    {pricing.duration_days}{' '}
+                    {pricing.duration_days === 1 ? 'day' : 'days'} of Premium access
+                  </p>
+
+                  {pricing.is_custom && (
+                    <p className="premium-custom-note">
+                      Your individually assigned subscription price.
+                    </p>
+                  )}
+                </>
+              )}
+
+              {pageError && (
+                <p className="premium-payment-error" role="alert">
+                  {pageError}
+                </p>
+              )}
 
               <button
                 className="premium-upgrade-button"
-                onClick={() =>
-                  handleSubscribe(
-                    'premium annual'
-                  )
-                }
+                onClick={handleSubscribe}
+                disabled={paymentLoading || !pricing}
               >
-                Subscribe Annual
+                {paymentLoading
+                  ? 'Preparing secure checkout...'
+                  : pricing?.price === 0
+                    ? 'Activate Premium'
+                    : 'Subscribe Securely'}
 
-                <span>
-                  →
-                </span>
+                {!paymentLoading && <span>→</span>}
               </button>
 
+              <p className="premium-secure-note">
+                Secure payment processing by Paystack.
+              </p>
             </div>
-
           </div>
         )}
-
-        {/* ======================================================
-            RETURN BUTTON
-        ====================================================== */}
 
         <button
           className="premium-return-button"
           onClick={() =>
-            navigate(
-              isPremium
-                ? '/premium'
-                : '/dashboard'
-            )
+            navigate(isPremium ? '/premium' : '/dashboard')
           }
         >
-          ←{' '}
-          {isPremium
-            ? 'Return to Premium'
-            : 'Return to Dashboard'}
+          Return to {isPremium ? 'Premium' : 'Dashboard'}
         </button>
-
       </div>
-
     </div>
   )
 }

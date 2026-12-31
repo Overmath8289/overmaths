@@ -1,9 +1,11 @@
 
 import { supabase } from '../supabaseClient'
 
-const API_BASE_URL =
+const API_BASE_URL = (
   import.meta.env.VITE_API_URL ||
+  import.meta.env.VITE_API_BASE_URL ||
   'https://overmaths.onrender.com'
+).replace(/\/+$/, '')
 
 async function getAccessToken() {
   const { data, error } = await supabase.auth.getSession()
@@ -13,49 +15,49 @@ async function getAccessToken() {
   const token = data?.session?.access_token
 
   if (!token) {
-    throw new Error('No active Supabase session.')
+    throw new Error('Please sign in to continue.')
   }
 
   return token
 }
 
-/**
- * Returns the backend's original subscription response.
- * Throws when the account cannot be verified.
- */
-export async function getCurrentPremiumStatus() {
+async function apiRequest(path, options = {}) {
   const token = await getAccessToken()
 
-  const response = await fetch(`${API_BASE_URL}/api/auth/me`, {
-    method: 'GET',
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    ...options,
     headers: {
       Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json',
+      ...options.headers,
     },
   })
 
   const payload = await response.json().catch(() => ({}))
 
-  if (!response.ok) {
+  if (!response.ok || payload.success === false) {
     throw new Error(
-      payload?.error || 'Unable to verify account access.'
-    )
-  }
-
-  if (typeof payload?.is_premium !== 'boolean') {
-    throw new Error(
-      'The server returned an invalid subscription status. Please try again.'
+      payload.error || 'The request could not be completed.'
     )
   }
 
   return payload
 }
 
-/**
- * Shared access check used by Login, FreeRoute and PremiumRoute.
- *
- * A failed check returns an error. It never guesses the user's plan.
- */
+// ------------------------------------------------------------
+// CURRENT PREMIUM STATUS
+// ------------------------------------------------------------
+
+export async function getCurrentPremiumStatus() {
+  const payload = await apiRequest('/api/auth/me')
+
+  if (typeof payload.is_premium !== 'boolean') {
+    throw new Error('Invalid subscription status returned by server.')
+  }
+
+  return payload
+}
+
 export async function hasPremiumAccess() {
   try {
     const access = await getCurrentPremiumStatus()
@@ -74,32 +76,68 @@ export async function hasPremiumAccess() {
     return {
       isPremium: false,
       subscription: null,
-      error:
-        error?.message ||
-        'Unable to verify Premium access. Please try again.',
+      error: error.message,
     }
   }
 }
 
-/**
- * Consistent access helper for other parts of the application.
- */
 export async function getCurrentAccess() {
   const result = await hasPremiumAccess()
 
   if (result.error) {
     return {
       status: 'error',
-      isPremium: false,
-      subscription: null,
-      error: result.error,
+      ...result,
     }
   }
 
   return {
     status: result.isPremium ? 'premium' : 'free',
-    isPremium: result.isPremium,
-    subscription: result.subscription,
-    error: null,
+    ...result,
   }
+}
+
+// ------------------------------------------------------------
+// STUDENT SUBSCRIPTION PRICING
+// ------------------------------------------------------------
+
+export async function getSubscriptionPricing() {
+  const payload = await apiRequest('/subscription/pricing')
+
+  if (
+    !payload.pricing ||
+    typeof payload.pricing.price !== 'number' ||
+    !Number.isFinite(payload.pricing.price) ||
+    typeof payload.pricing.duration_days !== 'number'
+  ) {
+    throw new Error('The subscription pricing returned is invalid.')
+  }
+
+  return payload.pricing
+}
+
+// ------------------------------------------------------------
+// INITIALIZE PAYSTACK PAYMENT
+// ------------------------------------------------------------
+
+export async function initializeSubscriptionPayment() {
+  return apiRequest('/subscription/payment/initialize', {
+    method: 'POST',
+    body: JSON.stringify({}),
+  })
+}
+
+// ------------------------------------------------------------
+// VERIFY PAYSTACK PAYMENT
+// ------------------------------------------------------------
+
+export async function verifySubscriptionPayment(reference) {
+  if (!reference) {
+    throw new Error('Payment reference is missing.')
+  }
+
+  return apiRequest('/subscription/payment/verify', {
+    method: 'POST',
+    body: JSON.stringify({ reference }),
+  })
 }

@@ -13,6 +13,7 @@ from question_api import question_api
 from premium_quiz_api import premium_quiz_api
 from premium_workspace_api import premium_workspace_api
 from performance_readiness_api import performance_readiness_api
+from subscription_api import subscription_api
 # ============================================================
 # ENVIRONMENT
 # ============================================================
@@ -1911,6 +1912,10 @@ app.register_blueprint(
 )
 
 app.register_blueprint(performance_readiness_api)
+
+
+
+app.register_blueprint(subscription_api)
 
 
 
