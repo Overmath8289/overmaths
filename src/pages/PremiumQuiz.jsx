@@ -619,6 +619,10 @@ const examEnvironment = useMemo(
   const [showSubmitModal, setShowSubmitModal] = useState(false);
   const [showQuitModal, setShowQuitModal] = useState(false);
   const [showPalette, setShowPalette] = useState(true);
+  const [mobilePaletteOpen, setMobilePaletteOpen] = useState(false);
+
+  const [reviewIndex, setReviewIndex] = useState(0);
+  const [showExplanation, setShowExplanation] = useState(false);
 
   const [showCalculator, setShowCalculator] = useState(false);
   const [calculatorValue, setCalculatorValue] = useState("");
@@ -1878,141 +1882,242 @@ const goToQuestion = (index) => {
           )}
 
           {examEnvironment.allowReview && (
-            <>
-              <div className="pq-review-heading">
+  <section className="pq-review-section">
+    <div className="pq-review-heading">
+      <div>
+        <span className="pq-eyebrow">ANSWER REVIEW</span>
+        <h2>Review your answers</h2>
+        <p>
+          Work through your questions and understand where
+          you gained or lost marks.
+        </p>
+      </div>
+
+      <span className="pq-review-count">
+        {review.length} questions
+      </span>
+    </div>
+
+    {review.length > 0 ? (
+      <>
+        {(() => {
+          const question = review[reviewIndex] || review[0];
+
+          const selected = normalizeAnswer(
+            question.selected_answer
+          );
+
+          const correct = getCorrectAnswer(question);
+          const isCorrect = Boolean(question.is_correct);
+          const options = getOptions(question);
+
+          return (
+            <article className="pq-review-focus" key={reviewIndex}>
+              <div className="pq-review-focus-header">
                 <div>
                   <span className="pq-eyebrow">
-                    ANSWER REVIEW
+                    QUESTION {reviewIndex + 1} OF {review.length}
                   </span>
 
-                  <h2>Review your questions</h2>
+                  <h3>
+                    {question.subject
+                      ? displaySubject(question.subject)
+                      : "Answer review"}
+                  </h3>
                 </div>
 
-                <span className="pq-review-count">
-                  {review.length} questions
+                <span
+                  className={`pq-review-status ${
+                    isCorrect
+                      ? "is-correct"
+                      : selected
+                        ? "is-wrong"
+                        : "is-empty"
+                  }`}
+                >
+                  {isCorrect
+                    ? "Correct"
+                    : selected
+                      ? "Incorrect"
+                      : "Not answered"}
                 </span>
               </div>
 
-              <div className="pq-review-list">
-                {review.map((question, index) => {
-                  const selected = normalizeAnswer(
-                    question.selected_answer
-                  );
+              <div className="pq-review-question">
+                <MathText text={getQuestionText(question)} />
+              </div>
 
-                  const correct =
-                    getCorrectAnswer(question);
+              {question.image_url && (
+                <img
+                  className="pq-question-image"
+                  src={question.image_url}
+                  alt="Question illustration"
+                />
+              )}
 
-                  const isCorrect =
-                    Boolean(question.is_correct);
-
-                  const options = getOptions(question);
+              <div className="pq-review-options">
+                {options.map((option) => {
+                  const isSelected = selected === option.letter;
+                  const isAnswer = correct === option.letter;
 
                   return (
-                    <article
-                      className="pq-review-item"
-                      key={question.id ?? index}
+                    <div
+                      key={option.letter}
+                      className={`pq-review-option ${
+                        isAnswer ? "is-correct" : ""
+                      } ${
+                        isSelected && !isAnswer
+                          ? "is-wrong"
+                          : ""
+                      }`}
                     >
-                      <div
-                        className={`pq-review-number ${
-                          isCorrect
-                            ? "is-correct"
-                            : selected
-                              ? "is-wrong"
-                              : "is-empty"
-                        }`}
-                      >
-                        {index + 1}
-                      </div>
+                      <span className="pq-option-letter">
+                        {option.letter}
+                      </span>
 
-                      <div className="pq-review-body">
-                        <div className="pq-review-meta">
-                          <span>
-                            QUESTION {index + 1}
-                          </span>
+                      <span className="pq-option-text">
+                        <MathText
+                          text={String(option.text ?? "")}
+                        />
+                      </span>
 
-                          <span
-                            className={
-                              isCorrect
-                                ? "pq-text-success"
-                                : selected
-                                  ? "pq-text-danger"
-                                  : ""
-                            }
-                          >
-                            {isCorrect
-                              ? "Correct"
-                              : selected
-                                ? "Incorrect"
-                                : "Not answered"}
-                          </span>
-                        </div>
+                      {isAnswer && (
+                        <span className="pq-review-option-label">
+                          <CheckCircle2 size={15} />
+                          Correct answer
+                        </span>
+                      )}
 
-                        <div className="pq-review-question">
-                          <MathText
-                            text={getQuestionText(question)}
-                          />
-                        </div>
-
-                        {question.image_url && (
-                          <img
-                            className="pq-question-image"
-                            src={question.image_url}
-                            alt="Question illustration"
-                          />
-                        )}
-
-                        <div className="pq-review-answers">
-                          <p>
-                            Your answer:{" "}
-                            <strong>
-                              {selected
-                                ? `${selected}. ${
-                                    options.find(
-                                      (option) =>
-                                        option.letter === selected
-                                    )?.text || ""
-                                  }`
-                                : "Not answered"}
-                            </strong>
-                          </p>
-
-                          {correct && (
-                            <p>
-                              Correct answer:{" "}
-                              <strong>
-                                {correct}.{" "}
-                                {options.find(
-                                  (option) =>
-                                    option.letter === correct
-                                )?.text || ""}
-                              </strong>
-                            </p>
-                          )}
-                        </div>
-
-                        {examEnvironment.explanationsAfterSubmission &&
-                          question.explanation && (
-                            <div className="pq-explanation">
-                              <Lightbulb size={16} />
-
-                              <div>
-                                <strong>Explanation</strong>
-
-                                <p>
-                                  <MathText
-                                    text={question.explanation}
-                                  />
-                                </p>
-                              </div>
-                            </div>
-                          )}
-                      </div>
-                    </article>
+                      {isSelected && !isAnswer && (
+                        <span className="pq-review-option-label">
+                          <XCircle size={15} />
+                          Your answer
+                        </span>
+                      )}
+                    </div>
                   );
                 })}
               </div>
-            </>
-          )}
+
+              <div className="pq-review-answer-summary">
+                <div>
+                  <span>Your answer</span>
+                  <strong>
+                    {selected
+                      ? `${selected}. ${
+                          options.find(
+                            (option) => option.letter === selected
+                          )?.text || ""
+                        }`
+                      : "Not answered"}
+                  </strong>
+                </div>
+
+                <div>
+                  <span>Correct answer</span>
+                  <strong className="pq-text-success">
+                    {correct
+                      ? `${correct}. ${
+                          options.find(
+                            (option) => option.letter === correct
+                          )?.text || ""
+                        }`
+                      : "Not available"}
+                  </strong>
+                </div>
+              </div>
+
+              {examEnvironment.explanationsAfterSubmission &&
+                question.explanation && (
+                  <div className="pq-explanation-accordion">
+                    <button
+                      type="button"
+                      className="pq-explanation-toggle"
+                      onClick={() =>
+                        setShowExplanation((value) => !value)
+                      }
+                      aria-expanded={showExplanation}
+                    >
+                      <span>
+                        <Lightbulb size={18} />
+                        Understand this answer
+                      </span>
+
+                      <span className="pq-explanation-toggle-icon">
+                        {showExplanation ? "−" : "+"}
+                      </span>
+                    </button>
+
+                    {showExplanation && (
+                      <div className="pq-explanation-content">
+                        <MathText text={question.explanation} />
+                      </div>
+                    )}
+                  </div>
+                )}
+            </article>
+          );
+        })()}
+
+        <div className="pq-review-navigation">
+          <button
+            className="pq-btn pq-btn-light"
+            onClick={() => {
+              setReviewIndex((index) => Math.max(0, index - 1));
+              setShowExplanation(false);
+            }}
+            disabled={reviewIndex === 0}
+          >
+            <ArrowLeft size={17} />
+            Previous
+          </button>
+
+          <div className="pq-review-dots">
+            {review.map((question, index) => (
+              <button
+                key={question.id ?? index}
+                type="button"
+                className={`pq-review-dot ${
+                  index === reviewIndex ? "is-active" : ""
+                } ${
+                  question.is_correct
+                    ? "is-correct"
+                    : question.selected_answer
+                      ? "is-wrong"
+                      : "is-empty"
+                }`}
+                onClick={() => {
+                  setReviewIndex(index);
+                  setShowExplanation(false);
+                }}
+                aria-label={`Review question ${index + 1}`}
+                title={`Question ${index + 1}`}
+              />
+            ))}
+          </div>
+
+          <button
+            className="pq-btn pq-btn-primary"
+            onClick={() => {
+              setReviewIndex((index) =>
+                Math.min(review.length - 1, index + 1)
+              );
+              setShowExplanation(false);
+            }}
+            disabled={reviewIndex === review.length - 1}
+          >
+            Next
+            <ArrowRight size={17} />
+          </button>
+        </div>
+      </>
+    ) : (
+      <div className="pq-empty-review">
+        No answer review is available for this submission.
+      </div>
+    )}
+  </section>
+)}
 
           <div className="pq-results-actions">
             <button
@@ -2119,10 +2224,10 @@ const goToQuestion = (index) => {
           {examEnvironment.allowQuestionNavigation && (
             <button
               className="pq-icon-btn"
-              title="Toggle question palette"
-              onClick={() =>
-                setShowPalette((value) => !value)
-              }
+              titleonClick={() => {
+  setShowPalette((value) => !value);
+  setMobilePaletteOpen((value) => !value);
+}}
             >
               <LayoutGrid size={18} />
             </button>
@@ -2494,9 +2599,24 @@ const goToQuestion = (index) => {
           </div>
         </section>
 
-        {showPalette &&
-          examEnvironment.allowQuestionNavigation && (
-            <aside className="pq-sidebar">
+        {examEnvironment.allowQuestionNavigation && (
+  <>
+    {mobilePaletteOpen && (
+      <button
+        type="button"
+        className="pq-palette-backdrop"
+        aria-label="Close question navigator"
+        onClick={() => setMobilePaletteOpen(false)}
+      />
+    )}
+
+    <aside
+      className={`pq-sidebar ${
+        showPalette ? "" : "pq-sidebar-hidden"
+      } ${
+        mobilePaletteOpen ? "pq-sidebar-mobile-open" : ""
+      }`}
+    >
               <div className="pq-sidebar-card">
                 <div className="pq-sidebar-heading">
                   <div>
@@ -2660,8 +2780,9 @@ const goToQuestion = (index) => {
                   </p>
                 </div>
               </div>
-            </aside>
-          )}
+               </aside>
+  </>
+)}
       </div>
 
       {/* CALCULATOR */}
