@@ -17,6 +17,11 @@ import {
   AlertCircle,
   ChartNoAxesCombined,
   CalendarDays,
+  ArrowLeft,
+  BarChart3,
+  Layers3,
+  ListChecks,
+  Activity,
 } from 'lucide-react';
 
 import './PremiumDashboard.css';
@@ -384,6 +389,7 @@ function PremiumDashboard() {
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [activeSection, setActiveSection] = useState(null);
 
 
   // ----------------------------------------------------------
@@ -630,561 +636,288 @@ function PremiumDashboard() {
 
 
   // ----------------------------------------------------------
-  // MAIN DASHBOARD
+  // MAIN DASHBOARD AND INFORMATION VIEWS
   // ----------------------------------------------------------
+
+  const dashboardSections = [
+    {
+      id: 'exam',
+      title: 'Exam goal',
+      description: 'Your examination and countdown',
+      icon: GraduationCap,
+      value: daysRemaining === null
+        ? 'Not set'
+        : daysRemaining < 0
+          ? 'Passed'
+          : `${daysRemaining} days`,
+      color: 'violet',
+    },
+    {
+      id: 'progress',
+      title: 'Learning progress',
+      description: 'Questions, attempts and accuracy',
+      icon: Activity,
+      value: `${formatNumber(questionsAnswered, '0')} answered`,
+      color: 'blue',
+    },
+    {
+      id: 'readiness',
+      title: 'Exam readiness',
+      description: 'Your current preparation level',
+      icon: Target,
+      value: readiness !== null && Number.isFinite(readiness)
+        ? formatPercent(readiness)
+        : 'Not available',
+      color: 'green',
+    },
+    {
+      id: 'subjects',
+      title: 'Subject performance',
+      description: 'Explore your subject results',
+      icon: Layers3,
+      value: `${subjects.length} subjects`,
+      color: 'orange',
+    },
+    {
+      id: 'weaknesses',
+      title: 'Areas to improve',
+      description: 'Topics that need more attention',
+      icon: ListChecks,
+      value: `${weaknesses.length} focus areas`,
+      color: 'pink',
+    },
+    {
+      id: 'history',
+      title: 'Performance history',
+      description: 'Review your recent progress',
+      icon: BarChart3,
+      value: `${history.length} records`,
+      color: 'cyan',
+    },
+    {
+      id: 'activity',
+      title: 'Recent activity',
+      description: 'Your latest learning sessions',
+      icon: Clock3,
+      value: `${activities.length} activities`,
+      color: 'indigo',
+    },
+    {
+      id: 'streak',
+      title: 'Practice consistency',
+      description: 'Your current learning streak',
+      icon: Flame,
+      value: `${formatNumber(streak, '0')} days`,
+      color: 'amber',
+    },
+  ];
+
+  const selectedSection = dashboardSections.find(
+    (section) => section.id === activeSection
+  );
+  const SelectedSectionIcon = selectedSection?.icon;
+
+  const renderSectionContent = () => {
+    switch (activeSection) {
+      case 'exam':
+        return (
+          <div className="pd-detail-card">
+            <div className="pd-detail-icon"><GraduationCap size={30} /></div>
+            <p className="pd-detail-label">YOUR CURRENT EXAM</p>
+            <h2>{examName}</h2>
+            <div className="pd-detail-metrics">
+              <div><span>Examination date</span><strong>{examDate ? formatDate(examDate) : 'Not set'}</strong></div>
+              <div><span>Time remaining</span><strong>{daysRemaining === null ? '—' : daysRemaining < 0 ? 'Exam date passed' : `${daysRemaining} days`}</strong></div>
+            </div>
+            <button type="button" className="pd-action-button" onClick={handleSetExamDate}>
+              {examDate ? 'Update examination date' : 'Set examination date'} <ArrowRight size={17} />
+            </button>
+          </div>
+        );
+
+      case 'progress':
+        return (
+          <div className="pd-detail-card">
+            <p className="pd-detail-label">YOUR LEARNING STATISTICS</p>
+            <div className="pd-detail-metrics">
+              <div><span>Questions answered</span><strong>{formatNumber(questionsAnswered, '0')}</strong></div>
+              <div><span>Exam attempts</span><strong>{formatNumber(attempts, '0')}</strong></div>
+              <div><span>Overall accuracy</span><strong>{formatPercent(accuracy)}</strong></div>
+              <div><span>Practice streak</span><strong>{formatNumber(streak, '0')} days</strong></div>
+            </div>
+          </div>
+        );
+
+      case 'readiness':
+        return (
+          <div className="pd-detail-card">
+            <p className="pd-detail-label">EXAM PREPARATION</p>
+            <div className="pd-readiness-number">
+              {readiness !== null && Number.isFinite(readiness) ? formatPercent(readiness) : '—'}
+            </div>
+            <p className="pd-detail-description">Your readiness figure is based on the progress data currently returned by your dashboard.</p>
+            <button type="button" className="pd-action-button" onClick={() => navigate('/performance-readiness')}>
+              View performance and readiness <ArrowRight size={17} />
+            </button>
+          </div>
+        );
+
+      case 'subjects':
+        return (
+          <div className="pd-detail-card">
+            <p className="pd-detail-label">SUBJECT BREAKDOWN</p>
+            {subjects.length ? (
+              <div className="pd-detail-list">
+                {subjects.map((subject) => (
+                  <div className="pd-subject-item" key={subject.id}>
+                    <div className="pd-list-heading"><strong>{subject.name}</strong><span>{formatPercent(subject.accuracy)}</span></div>
+                    <div className="pd-progress-track"><span style={{ width: `${subject.accuracy ?? 0}%` }} /></div>
+                  </div>
+                ))}
+              </div>
+            ) : <p className="pd-detail-description">Subject performance will appear here when results are recorded.</p>}
+          </div>
+        );
+
+      case 'weaknesses':
+        return (
+          <div className="pd-detail-card">
+            <p className="pd-detail-label">YOUR FOCUS AREAS</p>
+            {weaknesses.length ? (
+              <div className="pd-detail-list">
+                {weaknesses.map((item) => (
+                  <div className="pd-simple-row" key={item.id}>
+                    <Target size={19} />
+                    <div><strong>{item.name}</strong><span>{item.accuracy === null ? 'Focus topic' : `${formatPercent(item.accuracy)} accuracy`}</span></div>
+                  </div>
+                ))}
+              </div>
+            ) : <p className="pd-detail-description">No specific weak areas have been returned yet. Continue practising to build your learning record.</p>}
+            <button type="button" className="pd-action-button" onClick={() => navigate('/practice-mastery')}>
+              Open Practice &amp; Mastery <ArrowRight size={17} />
+            </button>
+            <p className="pd-detail-description">{encouragement}</p>
+          </div>
+        );
+
+      case 'history':
+        return (
+          <div className="pd-detail-card">
+            <p className="pd-detail-label">RECENT PERFORMANCE RECORDS</p>
+            {history.length ? (
+              <div className="pd-detail-list">
+                {history.map((item) => (
+                  <div className="pd-simple-row" key={item.id}>
+                    <BarChart3 size={19} />
+                    <div><strong>{formatDate(item.label) || item.label}</strong><span>{Math.round(item.score)}% score</span></div>
+                  </div>
+                ))}
+              </div>
+            ) : <p className="pd-detail-description">Your performance history will appear after you complete practice sessions.</p>}
+          </div>
+        );
+
+      case 'activity':
+        return (
+          <div className="pd-detail-card">
+            <p className="pd-detail-label">LATEST LEARNING ACTIVITIES</p>
+            {activities.length ? (
+              <div className="pd-detail-list">
+                {activities.map((activity) => (
+                  <div className="pd-simple-row" key={activity.id}>
+                    <CheckCircle2 size={19} />
+                    <div><strong>{activity.title}</strong><span>{activity.detail}</span>{activity.date && <span>{formatDate(activity.date)}</span>}</div>
+                    {activity.score !== null && <strong>{formatPercent(activity.score)}</strong>}
+                  </div>
+                ))}
+              </div>
+            ) : <p className="pd-detail-description">Your recent practice sessions will appear here.</p>}
+          </div>
+        );
+
+      case 'streak':
+        return (
+          <div className="pd-detail-card">
+            <div className="pd-detail-icon"><Flame size={30} /></div>
+            <p className="pd-detail-label">YOUR PRACTICE CONSISTENCY</p>
+            <div className="pd-readiness-number">{formatNumber(streak, '0')}<span> days</span></div>
+            <p className="pd-detail-description">Keep practising consistently to build your learning habit.</p>
+            <button type="button" className="pd-action-button" onClick={() => navigate('/daily-mission')}>
+              View today's mission <ArrowRight size={17} />
+            </button>
+          </div>
+        );
+
+      default:
+        return null;
+    }
+  };
 
   return (
     <main className="premium-dashboard-content">
+      {!activeSection ? (
+        <>
+          <section className="pd-welcome">
+            <div>
+              <p className="pd-eyebrow"><Sparkles size={15} /> YOUR LEARNING SPACE</p>
+              <h1>{getGreeting()}, {name}.</h1>
+              <p>Welcome back. What would you like to explore today?</p>
+            </div>
+            <button type="button" className="pd-date-button" onClick={handleSetExamDate}>
+              <CalendarDays size={18} />
+              {daysRemaining === null ? 'Set exam date' : daysRemaining < 0 ? 'Update exam date' : `${daysRemaining} days to exam`}
+              <ChevronRight size={16} />
+            </button>
+          </section>
 
-      {/* WELCOME */}
-      <section className="premium-welcome">
-        <div>
-          <p className="premium-eyebrow">
-            <Sparkles size={14} strokeWidth={1.8} />
-            YOUR LEARNING COMMAND CENTER
-          </p>
+          <section className="pd-goal-strip">
+            <span className="pd-goal-icon"><GraduationCap size={23} /></span>
+            <div>
+              <span>YOUR CURRENT EXAM GOAL</span>
+              <strong>{examName}</strong>
+              <small>{examDate ? `Exam date: ${formatDate(examDate)}` : 'Add your examination date to personalise your countdown.'}</small>
+            </div>
+            <button type="button" onClick={handleSetExamDate}>Edit goal <ArrowRight size={16} /></button>
+          </section>
 
-          <h1>
-            {getGreeting()}, {name}
-            <span className="premium-title-period">.</span>
-          </h1>
+          <section className="pd-section-heading">
+            <div><h2>Your learning overview</h2><p>Select a category to explore its information.</p></div>
+            <button type="button" onClick={loadDashboard} aria-label="Refresh dashboard data" title="Refresh data" className="pd-refresh-button"><RefreshCw size={17} /></button>
+          </section>
 
-          <p className="premium-welcome-description">
-            Here's your progress so far. Let's make today count.
-          </p>
-        </div>
+          <section className="pd-tile-grid" aria-label="Learning information categories">
+            {dashboardSections.map((section) => {
+              const Icon = section.icon;
+              return (
+                <button type="button" className="pd-info-tile" key={section.id} onClick={() => setActiveSection(section.id)}>
+                  <span className={`pd-tile-icon ${section.color}`}><Icon size={22} strokeWidth={1.8} /></span>
+                  <span className="pd-tile-copy"><strong>{section.title}</strong><small>{section.description}</small><b>{section.value}</b></span>
+                  <ChevronRight className="pd-tile-arrow" size={19} />
+                </button>
+              );
+            })}
+          </section>
 
-        <button
-          type="button"
-          className="premium-date-chip"
-          onClick={handleSetExamDate}
-        >
-          <CalendarDays size={17} strokeWidth={1.8} />
+          <section className="pd-bottom-actions">
+            <div><span className="pd-bottom-icon"><BookOpen size={21} /></span><div><strong>Ready to keep learning?</strong><p>Continue with a focused practice session.</p></div></div>
+            <button type="button" className="pd-action-button" onClick={() => navigate('/premium-quiz-setup')}>Start practising <ArrowRight size={17} /></button>
+          </section>
 
-          <span>
-            {daysRemaining === null
-              ? 'Set your exam date'
-              : daysRemaining < 0
-                ? 'Exam date has passed'
-                : `${daysRemaining} days to exam`}
-          </span>
-
-          <ChevronRight size={15} />
-        </button>
-      </section>
-
-
-      {/* EXAM GOAL */}
-      <section className="premium-exam-banner">
-        <div className="premium-exam-banner-content">
-          <span className="premium-banner-icon">
-            <GraduationCap size={23} strokeWidth={1.7} />
-          </span>
-
-          <div>
-            <p className="premium-banner-label">YOUR CURRENT GOAL</p>
-            <h2>{examName}</h2>
-
-            <p>
-              {examDate
-                ? `Exam date: ${formatDate(examDate)}`
-                : 'Set your exam date to personalise your countdown.'}
-            </p>
+          <footer className="pd-footer"><span>Overmaths Premium</span><span>Built for better learning</span></footer>
+        </>
+      ) : (
+        <section className="pd-fullscreen-section">
+          <header className="pd-detail-header">
+            <button type="button" className="pd-back-button" onClick={() => setActiveSection(null)}><ArrowLeft size={18} /> Back to dashboard</button>
+            <span>OVERMATHS / COMMAND CENTER</span>
+          </header>
+          <div className="pd-detail-title">
+            <span className="pd-detail-title-icon">{SelectedSectionIcon && <SelectedSectionIcon size={25} />}</span>
+            <div><p>YOUR LEARNING INFORMATION</p><h1>{selectedSection?.title}</h1><span>{selectedSection?.description}</span></div>
           </div>
-        </div>
-
-        <button
-          type="button"
-          className="premium-banner-button"
-          onClick={handleSetExamDate}
-        >
-          {examDate ? 'Update goal' : 'Set exam date'}
-          <ArrowRight size={16} />
-        </button>
-      </section>
-
-
-      {/* STATISTICS */}
-      <section
-        className="premium-stats-grid"
-        aria-label="Learning overview"
-      >
-        <StatCard
-          icon={Clock3}
-          label="Days to exam"
-          value={
-            daysRemaining === null
-              ? '—'
-              : daysRemaining < 0
-                ? 'Passed'
-                : daysRemaining
-          }
-          helper={
-            daysRemaining === null
-              ? 'Exam date not set'
-              : daysRemaining < 0
-                ? 'Update your next exam date'
-                : 'Keep your revision consistent'
-          }
-        />
-
-        <StatCard
-          icon={PencilLine}
-          label="Questions answered"
-          value={formatNumber(questionsAnswered, '0')}
-          helper="Across your recorded practice"
-        />
-
-        <StatCard
-          icon={Target}
-          label="Exam readiness"
-          value={
-            readiness !== null && Number.isFinite(readiness)
-              ? formatPercent(readiness)
-              : '—'
-          }
-          helper="Based on available progress data"
-        />
-
-        <StatCard
-          icon={Flame}
-          label="Practice streak"
-          value={`${formatNumber(streak, '0')} ${
-            Number(streak) === 1 ? 'day' : 'days'
-          }`}
-          helper="Build a consistent habit"
-        />
-      </section>
-
-
-      {/* MISSION AND PERFORMANCE */}
-      <section className="premium-content-grid">
-
-        {/* TODAY'S MISSION */}
-        <article className="premium-panel premium-mission-panel">
-          <PanelHeading
-            eyebrow="YOUR NEXT MOVE"
-            title="Today's mission"
-          />
-
-          <div className="premium-mission">
-            <div className="premium-mission-art" aria-hidden="true">
-              <div className="premium-orbit premium-orbit-one" />
-              <div className="premium-orbit premium-orbit-two" />
-
-              <div className="premium-mission-core">
-                <Target size={34} strokeWidth={1.5} />
-              </div>
-
-              <span className="premium-orbit-dot premium-orbit-dot-one" />
-              <span className="premium-orbit-dot premium-orbit-dot-two" />
-            </div>
-
-            <div className="premium-mission-copy">
-              <span className="premium-mission-tag">
-                RECOMMENDED
-              </span>
-
-              <h3>Strengthen your weakest areas</h3>
-
-              <p>
-                Focus on the topics that need more attention and build
-                confidence one question at a time.
-              </p>
-
-              <div className="premium-mission-meta">
-                <span>
-                  <BookOpen size={15} />
-                  Targeted practice
-                </span>
-
-                <span>
-                  <Clock3 size={15} />
-                  Self-paced
-                </span>
-              </div>
-
-              <button
-                type="button"
-                className="premium-primary-button"
-                onClick={() => navigate('/premium-quiz-setup')}
-              >
-                Start practising
-                <ArrowRight size={16} />
-              </button>
-            </div>
-          </div>
-        </article>
-
-
-        {/* PERFORMANCE SNAPSHOT */}
-        <article className="premium-panel premium-accuracy-panel">
-          <PanelHeading
-            eyebrow="YOUR OVERVIEW"
-            title="Performance snapshot"
-          />
-
-          <div className="premium-accuracy-display">
-            <div className="premium-accuracy-ring">
-              <svg
-                viewBox="0 0 120 120"
-                role="img"
-                aria-label={`Overall accuracy ${formatPercent(accuracy)}`}
-              >
-                <circle
-                  className="premium-ring-track"
-                  cx="60"
-                  cy="60"
-                  r="48"
-                  fill="none"
-                  strokeWidth="9"
-                />
-
-                <circle
-                  className="premium-ring-progress"
-                  cx="60"
-                  cy="60"
-                  r="48"
-                  fill="none"
-                  strokeWidth="9"
-                  strokeLinecap="round"
-                  strokeDasharray={`${
-                    (
-                      Math.max(
-                        0,
-                        Math.min(100, Number(accuracy) || 0)
-                      ) / 100
-                    ) * 301.59
-                  } 301.59`}
-                  transform="rotate(-90 60 60)"
-                />
-              </svg>
-
-              <div className="premium-ring-center">
-                <strong>{formatPercent(accuracy)}</strong>
-                <span>Accuracy</span>
-              </div>
-            </div>
-
-
-            <div className="premium-accuracy-details">
-              <div className="premium-accuracy-detail">
-                <span className="premium-detail-icon">
-                  <PencilLine size={17} />
-                </span>
-
-                <div>
-                  <strong>
-                    {formatNumber(questionsAnswered, '0')}
-                  </strong>
-                  <span>Questions answered</span>
-                </div>
-              </div>
-
-
-              <div className="premium-accuracy-detail">
-                <span className="premium-detail-icon">
-                  <GraduationCap size={18} />
-                </span>
-
-                <div>
-                  <strong>{formatNumber(attempts, '0')}</strong>
-                  <span>Exam attempts</span>
-                </div>
-              </div>
-
-
-              <div className="premium-accuracy-detail">
-                <span className="premium-detail-icon">
-                  <TrendingUp size={17} />
-                </span>
-
-                <div>
-                  <strong>
-                    {history.length > 1
-                      ? `${
-                          history[history.length - 1].score >=
-                          history[history.length - 2].score
-                            ? '+'
-                            : ''
-                        }${Math.round(
-                          history[history.length - 1].score -
-                          history[history.length - 2].score
-                        )}%`
-                      : '—'}
-                  </strong>
-
-                  <span>Latest score change</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <p className="premium-data-note">
-            Figures reflect the information currently recorded in your account.
-          </p>
-        </article>
-      </section>
-
-
-      {/* PERFORMANCE HISTORY AND WEAK AREAS */}
-      <section className="premium-content-grid premium-content-grid-lower">
-
-        {/* PERFORMANCE HISTORY */}
-        <article className="premium-panel premium-history-panel">
-          <PanelHeading
-            eyebrow="YOUR PROGRESS"
-            title="Performance history"
-          />
-
-          {history.length > 0 ? (
-            <div className="premium-history-chart">
-              <div
-                className="premium-chart-y-labels"
-                aria-hidden="true"
-              >
-                <span>100%</span>
-                <span>75%</span>
-                <span>50%</span>
-                <span>25%</span>
-                <span>0%</span>
-              </div>
-
-              <div className="premium-chart-main">
-                <div
-                  className="premium-chart-grid-lines"
-                  aria-hidden="true"
-                >
-                  <span />
-                  <span />
-                  <span />
-                  <span />
-                  <span />
-                </div>
-
-                <div className="premium-chart-bars">
-                  {history.map((item) => (
-                    <div
-                      className="premium-chart-column"
-                      key={item.id}
-                    >
-                      <span className="premium-chart-value">
-                        {Math.round(item.score)}%
-                      </span>
-
-                      <div className="premium-chart-bar-track">
-                        <div
-                          className="premium-chart-bar"
-                          style={{ height: `${item.score}%` }}
-                          title={`${item.label}: ${Math.round(item.score)}%`}
-                        />
-                      </div>
-
-                      <span className="premium-chart-label">
-                        {formatDate(item.label) || item.label}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="premium-empty-state">
-              <ChartNoAxesCombined size={27} strokeWidth={1.6} />
-              <h3>Your progress chart will appear here</h3>
-              <p>
-                Complete a practice session to start building your history.
-              </p>
-            </div>
-          )}
-        </article>
-
-
-        {/* WEAK AREAS */}
-        <article className="premium-panel premium-weakness-panel">
-          <PanelHeading
-            eyebrow="FOCUS AREAS"
-            title="Needs more practice"
-            action="Practise"
-            onAction={() => navigate('/practice-mastery')}
-          />
-
-          {weaknesses.length > 0 ? (
-            <div className="premium-weakness-list">
-              {weaknesses.map((item) => (
-                <div
-                  className="premium-weakness-item"
-                  key={item.id}
-                >
-                  <span className="premium-weakness-icon">
-                    <Target size={17} strokeWidth={1.8} />
-                  </span>
-
-                  <div className="premium-weakness-copy">
-                    <strong>{item.name}</strong>
-                    <span>
-                      {item.accuracy === null
-                        ? 'Focus topic'
-                        : `${formatPercent(item.accuracy)} accuracy`}
-                    </span>
-                  </div>
-
-                  <ChevronRight size={17} />
-                </div>
-              ))}
-            </div>
-          ) : subjects.length > 0 ? (
-            <div className="premium-weakness-list">
-              {subjects.slice(0, 3).map((subject) => (
-                <div
-                  className="premium-weakness-item"
-                  key={subject.id}
-                >
-                  <span className="premium-weakness-icon">
-                    <BookOpen size={17} strokeWidth={1.8} />
-                  </span>
-
-                  <div className="premium-weakness-copy">
-                    <strong>{subject.name}</strong>
-                    <span>
-                      {formatPercent(subject.accuracy)} accuracy
-                    </span>
-                  </div>
-
-                  <ChevronRight size={17} />
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="premium-empty-state premium-empty-compact">
-              <Target size={25} strokeWidth={1.6} />
-              <h3>No focus areas yet</h3>
-              <p>
-                Complete more questions to identify topics to work on.
-              </p>
-            </div>
-          )}
-
-          <div className="premium-coach-note">
-            <Sparkles size={18} strokeWidth={1.8} />
-            <p>{encouragement}</p>
-          </div>
-        </article>
-      </section>
-
-
-      {/* SUBJECTS AND RECENT ACTIVITY */}
-      <section className="premium-content-grid premium-content-grid-lower">
-
-        {/* SUBJECT BREAKDOWN */}
-        <article className="premium-panel premium-subject-panel">
-          <PanelHeading
-            eyebrow="SUBJECT BREAKDOWN"
-            title="Your subjects"
-          />
-
-          {subjects.length > 0 ? (
-            <div className="premium-subject-list">
-              {subjects.slice(0, 6).map((subject) => (
-                <div
-                  className="premium-subject-row"
-                  key={subject.id}
-                >
-                  <div className="premium-subject-row-heading">
-                    <span>{subject.name}</span>
-                    <strong>{formatPercent(subject.accuracy)}</strong>
-                  </div>
-
-                  <div
-                    className="premium-subject-track"
-                    role="progressbar"
-                    aria-label={`${subject.name} accuracy`}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={subject.accuracy ?? 0}
-                  >
-                    <span
-                      className="premium-subject-fill"
-                      style={{
-                        width: `${subject.accuracy ?? 0}%`,
-                      }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="premium-empty-state premium-empty-compact">
-              <BookOpen size={25} strokeWidth={1.6} />
-              <h3>Subject data will appear here</h3>
-              <p>
-                Your subject breakdown will update as results are recorded.
-              </p>
-            </div>
-          )}
-        </article>
-
-
-        {/* RECENT ACTIVITY */}
-        <article className="premium-panel premium-activity-panel">
-          <PanelHeading
-            eyebrow="RECENT LEARNING"
-            title="Recent activity"
-            action="View all"
-            onAction={() => navigate('/performance-readiness')}
-          />
-
-          {activities.length > 0 ? (
-            <div className="premium-activity-list">
-              {activities.map((activity) => (
-                <div
-                  className="premium-activity-item"
-                  key={activity.id}
-                >
-                  <span className="premium-activity-icon">
-                    <CheckCircle2 size={18} strokeWidth={1.8} />
-                  </span>
-
-                  <div className="premium-activity-copy">
-                    <strong>{activity.title}</strong>
-                    <span>{activity.detail}</span>
-                  </div>
-
-                  <div className="premium-activity-result">
-                    {activity.score !== null
-                      ? formatPercent(activity.score)
-                      : ''}
-
-                    <small>{formatDate(activity.date)}</small>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="premium-empty-state premium-empty-compact">
-              <Clock3 size={25} strokeWidth={1.6} />
-              <h3>No recent activity</h3>
-              <p>
-                Your completed practice sessions will show up here.
-              </p>
-            </div>
-          )}
-        </article>
-      </section>
-
-
-      {/* FOOTER */}
-      <footer className="premium-footer">
-        <span>Overmaths Premium</span>
-        <span className="premium-footer-separator" />
-        <span>Built for better learning</span>
-        <span className="premium-footer-spacer" />
-
-        <button type="button" onClick={loadDashboard}>
-          <RefreshCw size={14} />
-          Refresh data
-        </button>
-      </footer>
+          {renderSectionContent()}
+        </section>
+      )}
     </main>
   );
 }
