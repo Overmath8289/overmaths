@@ -1,8 +1,7 @@
 
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import "../App.css";
-const graduationImage =
-  "https://images.openai.com/static-rsc-4/88imW6NgAxODqiJKtKMyUXwv6p57AhZrN17mFgwpmd8cu_zZHsd8wOhA0pAngKgpGbkSNozfljX81x7IMGuUbDfWgZMKw5URHhystmxHLaFAHh0lqJzMWL9QAx5Y8cxDK_npPAsUOWceUUyXB6SIpNAUOvxfuUtR-9f2XnL29JqZ8oGkDmszFoxpygYfuzeM?purpose=fullsizet";
 
 const subjects = [
   {
@@ -55,12 +54,110 @@ const steps = [
   },
 ];
 
+const showcaseFeatures = [
+  {
+    number: "01",
+    category: "PRACTISE AND IMPROVE",
+    title: "Smart Practice",
+    description:
+      "Build your knowledge with focused questions across your subjects and topics.",
+    icon: "✦",
+    color: "purple",
+    points: ["Subject-based practice", "Topic-focused questions", "Learn at your pace"],
+    label: "PRACTISE SMARTER",
+  },
+  {
+    number: "02",
+    category: "EXAM PREPARATION",
+    title: "Mock Examinations",
+    description:
+      "Experience structured examinations and test your readiness under timed conditions.",
+    icon: "◷",
+    color: "orange",
+    points: ["Timed examination sessions", "Realistic exam experience", "Review your results"],
+    label: "BE EXAM READY",
+  },
+  {
+    number: "03",
+    category: "KNOW YOUR PERFORMANCE",
+    title: "Performance Tracking",
+    description:
+      "Understand your progress, identify weak areas and see how your preparation is developing.",
+    icon: "↗",
+    color: "blue",
+    points: ["Performance insights", "Topic mastery", "Personal progress journey"],
+    label: "TRACK YOUR GROWTH",
+  },
+  {
+    number: "04",
+    category: "YOUR PERSONAL AI TUTOR",
+    title: "AI Study Coach",
+    description:
+      "Get learning support that helps you understand mistakes and revisit difficult questions.",
+    icon: "✧",
+    color: "purple",
+    points: ["Mistake-based learning", "AI explanations", "Revisit missed questions"],
+    label: "LEARN WITH GUIDANCE",
+  },
+  {
+    number: "05",
+    category: "MAKE IT YOUR EXAM",
+    title: "Personalised Exam Creation",
+    description:
+      "Create an examination experience around your own subjects, targets and preparation needs.",
+    icon: "▤",
+    color: "orange",
+    points: ["Choose your subjects", "Set examination targets", "Customise your exam"],
+    label: "YOUR EXAM. YOUR RULES.",
+  },
+  {
+    number: "06",
+    category: "BUILD A DAILY HABIT",
+    title: "Daily Missions",
+    description:
+      "Stay active with focused daily learning goals that keep your preparation moving forward.",
+    icon: "◎",
+    color: "green",
+    points: ["Daily learning goals", "Focused activities", "Consistent preparation"],
+    label: "MAKE EVERY DAY COUNT",
+  },
+  {
+    number: "07",
+    category: "MASTER EVERY TOPIC",
+    title: "Revision and Topic Mastery",
+    description:
+      "Strengthen your understanding by revisiting topics and working on areas that need attention.",
+    icon: "⌘",
+    color: "blue",
+    points: ["Structured revision", "Topic-level improvement", "Strengthen weak areas"],
+    label: "MASTER YOUR SUBJECTS",
+  },
+  {
+    number: "08",
+    category: "LEARN THROUGH CHALLENGE",
+    title: "Battle Arena",
+    description:
+      "Bring excitement into learning through competitive academic challenges.",
+    icon: "⚔",
+    color: "orange",
+    points: ["Academic challenges", "Test your knowledge", "Challenge yourself"],
+    label: "READY FOR THE CHALLENGE?",
+  },
+  {
+    number: "09",
+    category: "CELEBRATE YOUR PROGRESS",
+    title: "Achievements and Streaks",
+    description:
+      "Recognise your effort, celebrate milestones and stay motivated as you learn.",
+    icon: "★",
+    color: "purple",
+    points: ["Learning milestones", "Achievement tracking", "Consistency streaks"],
+    label: "EVERY STEP COUNTS",
+  },
+];
+
 function Arrow({ diagonal = false }) {
-  return (
-    <span aria-hidden="true">
-      {diagonal ? "↗" : "→"}
-    </span>
-  );
+  return <span aria-hidden="true">{diagonal ? "↗" : "→"}</span>;
 }
 
 function Brand({ onClick, footer = false }) {
@@ -76,6 +173,121 @@ function Brand({ onClick, footer = false }) {
         Over<span>maths</span>
       </span>
     </button>
+  );
+}
+
+function FeatureShowcase() {
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+
+  const activeFeature = showcaseFeatures[activeIndex];
+
+  const nextFeature = () => {
+    setActiveIndex((current) => (current + 1) % showcaseFeatures.length);
+  };
+
+  const previousFeature = () => {
+    setActiveIndex(
+      (current) =>
+        (current - 1 + showcaseFeatures.length) % showcaseFeatures.length
+    );
+  };
+
+  useEffect(() => {
+    if (paused) return undefined;
+
+    const interval = window.setInterval(() => {
+      setActiveIndex((current) => (current + 1) % showcaseFeatures.length);
+    }, 5000);
+
+    return () => window.clearInterval(interval);
+  }, [paused]);
+
+  return (
+    <div
+      className="feature-showcase"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) {
+          setPaused(false);
+        }
+      }}
+      aria-label="Explore Overmaths features"
+    >
+      <div className="showcase-topline">
+        <span>
+          <span className="showcase-live-dot" />
+          INSIDE OVERMATHS
+        </span>
+        <span className="showcase-counter">
+          {String(activeIndex + 1).padStart(2, "0")} /{" "}
+          {String(showcaseFeatures.length).padStart(2, "0")}
+        </span>
+      </div>
+
+      <div className="showcase-card-content" key={activeFeature.number}>
+        <div className={`showcase-feature-icon ${activeFeature.color}`}>
+          {activeFeature.icon}
+        </div>
+
+        <span className="showcase-category">{activeFeature.category}</span>
+
+        <h2>{activeFeature.title}</h2>
+
+        <p className="showcase-description">
+          {activeFeature.description}
+        </p>
+
+        <div className="showcase-points">
+          {activeFeature.points.map((point) => (
+            <div className="showcase-point" key={point}>
+              <span>✓</span>
+              {point}
+            </div>
+          ))}
+        </div>
+
+        <div className="showcase-bottom-label">
+          {activeFeature.label}
+        </div>
+      </div>
+
+      <div className="showcase-controls">
+        <div className="showcase-indicators">
+          {showcaseFeatures.map((feature, index) => (
+            <button
+              key={feature.number}
+              type="button"
+              className={`showcase-indicator ${
+                index === activeIndex ? "active" : ""
+              }`}
+              onClick={() => setActiveIndex(index)}
+              aria-label={`Show ${feature.title}`}
+              aria-current={index === activeIndex ? "true" : undefined}
+            />
+          ))}
+        </div>
+
+        <div className="showcase-arrows">
+          <button
+            type="button"
+            onClick={previousFeature}
+            aria-label="Previous feature"
+          >
+            ←
+          </button>
+          <button
+            type="button"
+            onClick={nextFeature}
+            aria-label="Next feature"
+          >
+            →
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -161,42 +373,9 @@ function LandingPage() {
             </div>
           </div>
 
-          <div className="hero-visual hero-photo-visual">
-            <div className="hero-photo-frame">
-              <img
-                className="hero-graduation-image"
-                src={graduationImage}
-                alt="Graduates celebrating their academic achievement"
-              />
-
-              <div className="hero-photo-shade" />
-
-              <div className="hero-photo-caption">
-                <span className="photo-caption-mark">✓</span>
-                <div>
-                  <strong>Your next achievement starts here.</strong>
-                  <small>Prepare with purpose on Overmaths.</small>
-                </div>
-              </div>
-            </div>
-
-            <div className="floating-stat stat-one">
-              <span className="stat-icon purple">↗</span>
-              <div>
-                <strong>Keep improving</strong>
-                <span>One session at a time</span>
-              </div>
-            </div>
-
-            <div className="floating-stat stat-two">
-              <span className="stat-icon orange">✓</span>
-              <div>
-                <strong>Learn confidently</strong>
-                <span>Practise with purpose</span>
-              </div>
-            </div>
-
-            <div className="photo-note">
+          <div className="hero-visual showcase-visual">
+            <FeatureShowcase />
+            <div className="showcase-caption">
               JAMB · WAEC · NECO · UNIVERSITY
             </div>
           </div>
