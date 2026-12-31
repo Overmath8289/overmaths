@@ -35,8 +35,16 @@ CORS(
     resources={
         r"/api/*": {
             "origins": "*"
+        },
+        r"/subscription/*": {
+            "origins": "*"
+        },
+        r"/admin/subscriptions/*": {
+            "origins": "*"
         }
-    }
+    },
+    allow_headers=["Content-Type", "Authorization"],
+    methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
 )
 
 
