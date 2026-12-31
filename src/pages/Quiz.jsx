@@ -218,6 +218,9 @@ export default function Quiz() {
     setLoading(false);
   }
 }, [courseId, subject, topic, questionCount, timePerQuestion]);
+useEffect(() => {
+  fetchQuestions();
+}, [fetchQuestions]);
 
   
 
