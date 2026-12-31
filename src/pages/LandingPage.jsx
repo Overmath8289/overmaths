@@ -168,10 +168,11 @@ function Brand({ onClick, footer = false }) {
       onClick={onClick}
       aria-label="Overmaths home"
     >
-      <span className="brand-mark">O</span>
-      <span className="brand-name">
-        Over<span>maths</span>
-      </span>
+      <img
+        src="/images/overmaths-logo.png"
+        alt="Overmaths — Learn, Practise, Grow"
+        className="brand-logo-image"
+      />
     </button>
   );
 }

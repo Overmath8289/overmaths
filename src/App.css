@@ -1571,3 +1571,23 @@ transition-duration: 0.01ms !important;
     transition: none;
   }
 }
+
+
+.brand-logo-image {
+  display: block;
+  width: 175px;
+  height: 65px;
+  object-fit: contain;
+}
+
+.site-footer .brand-logo-image {
+  width: 190px;
+  height: 75px;
+}
+
+@media (max-width: 600px) {
+  .brand-logo-image {
+    width: 135px;
+    height: 52px;
+  }
+}
