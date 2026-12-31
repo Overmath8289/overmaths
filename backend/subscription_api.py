@@ -371,7 +371,7 @@ def paystack_headers():
 
     if not secret:
         raise RuntimeError(
-            "Paystack secret key is not configured."
+            "PAYSTACK_SECRET_KEY is not configured."
         )
 
     return {
@@ -380,7 +380,7 @@ def paystack_headers():
     }
 
 
-def parse_gateway_response(response):
+def safe_response_json(response):
     try:
         result = response.json()
         return result if isinstance(result, dict) else {}
@@ -404,7 +404,7 @@ def mark_payment_failed(reference):
         )
     except Exception:
         logger.exception(
-            "Could not mark payment as failed. Reference: %s",
+            "Could not update failed payment record. Reference: %s",
             reference,
         )
 
@@ -473,7 +473,7 @@ def my_subscription():
         })
 
     except Exception:
-        logger.exception("Unable to load subscription information.")
+        logger.exception("Unable to load student subscription.")
 
         return jsonify({
             "success": False,
@@ -499,7 +499,7 @@ def admin_get_subscription_settings():
         })
 
     except Exception:
-        logger.exception("Unable to load subscription settings.")
+        logger.exception("Unable to load admin subscription settings.")
 
         return jsonify({
             "success": False,
@@ -634,7 +634,7 @@ def admin_set_student_pricing(user_id):
         }), 400
 
     except Exception:
-        logger.exception("Unable to update student pricing.")
+        logger.exception("Unable to update individual student pricing.")
 
         return jsonify({
             "success": False,
@@ -697,6 +697,7 @@ def initialize_subscription_payment():
         return error
 
     reference = None
+    payment_record_created = False
     paystack_request_started = False
 
     try:
@@ -773,12 +774,12 @@ def initialize_subscription_payment():
 
         callback_url = os.getenv("PAYSTACK_CALLBACK_URL", "").strip()
 
-        if not callback_url:
+        if not callback_url.startswith("https://"):
             raise RuntimeError(
-                "Paystack callback URL is not configured."
+                "PAYSTACK_CALLBACK_URL must be a valid HTTPS URL."
             )
 
-        # Validate Paystack configuration before creating a payment record.
+        # Validate Paystack credentials before creating a payment row.
         headers = paystack_headers()
 
         # Generate a unique payment reference.
@@ -800,8 +801,14 @@ def initialize_subscription_payment():
             prefer="return=minimal",
         )
 
-        # From this point onward, Paystack may receive the request.
-        # Do not automatically fail the payment if the network times out.
+        payment_record_created = True
+
+        logger.info(
+            "Starting Paystack initialization. Reference: %s",
+            reference,
+        )
+
+        # From this point, a timeout may mean Paystack received the request.
         paystack_request_started = True
 
         response = requests.post(
@@ -822,31 +829,51 @@ def initialize_subscription_payment():
             timeout=25,
         )
 
-        result = parse_gateway_response(response)
+        result = safe_response_json(response)
 
-        gateway_message = str(
-            result.get("message") or "No message returned by Paystack."
-        )[:300]
+        logger.info(
+            "Paystack initialization response. Reference: %s, "
+            "HTTP status: %s, Paystack status: %s, Message: %s",
+            reference,
+            response.status_code,
+            result.get("status"),
+            str(result.get("message", "No message returned"))[:300],
+        )
+
+        # A definite rejection can safely be marked failed.
+        definite_rejection = (
+            response.status_code < 500
+            and (
+                not response.ok
+                or result.get("status") is False
+            )
+        )
+
+        if definite_rejection:
+            mark_payment_failed(reference)
+
+            return jsonify({
+                "success": False,
+                "error": "Unable to start payment. Please try again.",
+            }), 502
 
         if not response.ok or not result.get("status"):
+            # A server error or ambiguous response may mean Paystack
+            # received the request. Keep the local payment pending.
             logger.error(
-                "Paystack initialization rejected. "
-                "HTTP status: %s. Reference: %s. Message: %s",
-                response.status_code,
+                "Paystack initialization result is uncertain. "
+                "Reference: %s, HTTP status: %s",
                 reference,
-                gateway_message,
+                response.status_code,
             )
-
-            # A definite client-side rejection is safe to mark failed.
-            # A server-side error may be temporary or ambiguous.
-            if response.status_code < 500:
-                mark_payment_failed(reference)
 
             return jsonify({
                 "success": False,
                 "error": (
-                    "Unable to start payment. Please try again."
+                    "We could not confirm the payment session. "
+                    "Please try again shortly or contact support."
                 ),
+                "reference": reference,
             }), 502
 
         payment_data = result.get("data") or {}
@@ -856,24 +883,24 @@ def initialize_subscription_payment():
 
         if not authorization_url or not access_code:
             logger.error(
-                "Paystack returned an incomplete initialization response. "
-                "HTTP status: %s. Reference: %s.",
-                response.status_code,
+                "Paystack response did not contain a complete "
+                "payment session. Reference: %s",
                 reference,
             )
 
-            # Leave the payment pending because Paystack may have
-            # initialized the transaction despite an incomplete response.
+            # Do not mark this failed: Paystack may have initialized it.
             return jsonify({
                 "success": False,
                 "error": (
-                    "Paystack did not return a complete payment session. "
-                    "Please contact support before trying again."
+                    "We could not confirm the payment session. "
+                    "Please contact support if this continues."
                 ),
+                "reference": reference,
             }), 502
 
         logger.info(
-            "Paystack payment initialized successfully. Reference: %s",
+            "Paystack payment session initialized successfully. "
+            "Reference: %s",
             reference,
         )
 
@@ -891,29 +918,32 @@ def initialize_subscription_payment():
             reference,
         )
 
-        # The request may have reached Paystack.
-        # Keep the payment pending rather than incorrectly failing it.
+        if payment_record_created and not paystack_request_started:
+            mark_payment_failed(reference)
+
         return jsonify({
             "success": False,
             "error": (
                 "Payment initialization timed out. "
-                "Please wait a moment and contact support if the problem continues."
+                "Please try again shortly."
             ),
             "reference": reference,
         }), 504
 
     except requests.exceptions.RequestException:
         logger.exception(
-            "Paystack network error during initialization. Reference: %s",
+            "Paystack network request failed. Reference: %s",
             reference,
         )
 
-        # The result is uncertain. Do not mark this payment failed.
+        if payment_record_created and not paystack_request_started:
+            mark_payment_failed(reference)
+
         return jsonify({
             "success": False,
             "error": (
-                "We couldn't confirm the payment session. "
-                "Please contact support before trying again."
+                "We couldn't connect to the payment service. "
+                "Please try again shortly."
             ),
             "reference": reference,
         }), 502
@@ -921,14 +951,13 @@ def initialize_subscription_payment():
     except Exception:
         logger.exception(
             "Subscription payment initialization failed. "
-            "Reference: %s. Paystack request started: %s",
+            "Reference: %s",
             reference,
-            paystack_request_started,
         )
 
-        # Only mark failed if Paystack has definitely not received
-        # the initialization request.
-        if not paystack_request_started:
+        # Only mark failed if the Paystack request was never started.
+        # Once it starts, its outcome may be uncertain.
+        if payment_record_created and not paystack_request_started:
             mark_payment_failed(reference)
 
         return jsonify({
@@ -936,6 +965,7 @@ def initialize_subscription_payment():
             "error": (
                 "We couldn't initialize your payment. Please try again."
             ),
+            "reference": reference,
         }), 500
 
 
@@ -1008,15 +1038,15 @@ def verify_subscription_payment():
             timeout=25,
         )
 
-        result = parse_gateway_response(response)
+        result = safe_response_json(response)
 
         if not response.ok or not result.get("status"):
             logger.error(
                 "Paystack verification request failed. "
-                "HTTP status: %s. Reference: %s. Message: %s",
-                response.status_code,
+                "Reference: %s, HTTP status: %s, Message: %s",
                 reference,
-                str(result.get("message") or "No message returned.")[:300],
+                response.status_code,
+                str(result.get("message", "No message returned"))[:300],
             )
 
             return jsonify({
@@ -1097,11 +1127,6 @@ def verify_subscription_payment():
                 "Payment completion returned an unexpected response."
             )
 
-        logger.info(
-            "Paystack payment verified successfully. Reference: %s",
-            reference,
-        )
-
         return jsonify({
             "success": True,
             "message": (
@@ -1116,7 +1141,8 @@ def verify_subscription_payment():
 
     except Exception:
         logger.exception(
-            "Subscription payment verification failed. Reference: %s",
+            "Subscription payment verification failed. "
+            "Reference: %s",
             reference,
         )
 
