@@ -1,40 +1,55 @@
+
 import { supabase } from './supabaseClient'
 
-const INACTIVITY_LIMIT = 30 * 60 * 1000 // 30 minutes
+const INACTIVITY_LIMIT = 30 * 60 * 1000
 
 let inactivityTimer = null
 let activityHandler = null
+let isSigningOut = false
+
+const ACTIVITY_EVENTS = [
+  'mousemove',
+  'mousedown',
+  'keydown',
+  'scroll',
+  'touchstart',
+  'click',
+]
 
 export async function getCurrentUser() {
-  if (!supabase) {
-    return null
-  }
+  try {
+    const {
+      data: { user },
+      error,
+    } = await supabase.auth.getUser()
 
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser()
+    if (error) throw error
 
-  if (error) {
+    return user || null
+  } catch (error) {
     console.error('Authentication error:', error)
     return null
   }
-
-  return user || null
 }
 
 export async function signOutUser() {
-  stopInactivityTimer()
+  if (isSigningOut) return
 
-  if (!supabase) {
-    return
-  }
+  isSigningOut = true
 
-  const { error } = await supabase.auth.signOut()
+  try {
+    const { error } = await supabase.auth.signOut()
 
-  if (error) {
+    if (error) throw error
+
+    stopInactivityTimer()
+
+    return true
+  } catch (error) {
     console.error('Logout error:', error)
     throw error
+  } finally {
+    isSigningOut = false
   }
 }
 
@@ -47,36 +62,28 @@ function resetInactivityTimer() {
     try {
       await signOutUser()
 
-      window.location.href = '/login?reason=timeout'
+      window.location.replace('/login?reason=timeout')
     } catch (error) {
       console.error('Automatic logout error:', error)
-      window.location.href = '/login?reason=timeout'
+
+      // Do not pretend the user has logged out.
+      // Allow the timer to be restarted by activity.
+      resetInactivityTimer()
     }
   }, INACTIVITY_LIMIT)
 }
 
 export function startInactivityTimer() {
-  if (!supabase) {
-    return
-  }
-
   stopInactivityTimer()
 
   activityHandler = () => {
     resetInactivityTimer()
   }
 
-  const events = [
-    'mousemove',
-    'mousedown',
-    'keydown',
-    'scroll',
-    'touchstart',
-    'click',
-  ]
-
-  events.forEach((event) => {
-    window.addEventListener(event, activityHandler)
+  ACTIVITY_EVENTS.forEach((event) => {
+    window.addEventListener(event, activityHandler, {
+      passive: true,
+    })
   })
 
   resetInactivityTimer()
@@ -89,16 +96,7 @@ export function stopInactivityTimer() {
   }
 
   if (activityHandler) {
-    const events = [
-      'mousemove',
-      'mousedown',
-      'keydown',
-      'scroll',
-      'touchstart',
-      'click',
-    ]
-
-    events.forEach((event) => {
+    ACTIVITY_EVENTS.forEach((event) => {
       window.removeEventListener(event, activityHandler)
     })
 

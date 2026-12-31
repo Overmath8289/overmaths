@@ -1,7 +1,10 @@
 
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { LogOut, LoaderCircle } from 'lucide-react'
 import { supabase } from '../supabaseClient'
+import { signOutUser } from '../authManager'
+import { hasPremiumAccess } from '../services/subscriptionApi'
 import './Dashboard.css'
 
 const advertisements = [
@@ -112,12 +115,12 @@ function Dashboard() {
   const [profile, setProfile] = useState(null)
   const [loading, setLoading] = useState(true)
   const [accessError, setAccessError] = useState('')
+  const [logoutLoading, setLogoutLoading] = useState(false)
+  const [logoutError, setLogoutError] = useState('')
   const [activeAd, setActiveAd] = useState(0)
   const [selectedFeature, setSelectedFeature] = useState(null)
 
-  // ---------------------------------------------------------
-  // AUTHENTICATION AND SUBSCRIPTION VERIFICATION
-  // ---------------------------------------------------------
+  // AUTHENTICATION AND ACCOUNT ACCESS
 
   useEffect(() => {
     let mounted = true
@@ -141,61 +144,31 @@ function Dashboard() {
             .from('users')
             .select('id, full_name, learning_route, exam_type')
             .eq('auth_user_id', session.user.id)
-            .single()
+            .maybeSingle()
 
         if (profileError) throw profileError
 
         if (!profileData) {
-          throw new Error('Your student profile could not be found.')
+          navigate('/student-profile', { replace: true })
+          return
         }
 
         if (!mounted) return
 
         setProfile(profileData)
 
-        const {
-          data: subscriptions,
-          error: subscriptionError,
-        } = await supabase
-          .from('subscriptions')
-          .select('id, plan, started_at, expires_at, status, created_at')
-          .eq('user_id', profileData.id)
-          .order('created_at', { ascending: false })
-          .limit(100)
-
-        if (subscriptionError) throw subscriptionError
-
-        const now = Date.now()
-
-        const activeSubscription = (subscriptions || []).find((item) => {
-          const plan = String(item?.plan || '').trim().toLowerCase()
-          const status = String(item?.status || '').trim().toLowerCase()
-
-          const isPremiumPlan = [
-            'premium',
-            'premium monthly',
-            'premium yearly',
-            'premium annual',
-          ].includes(plan)
-
-          if (!isPremiumPlan || status !== 'active') return false
-
-          if (item.started_at) {
-            const start = new Date(item.started_at).getTime()
-            if (!Number.isNaN(start) && start > now) return false
-          }
-
-          if (item.expires_at) {
-            const expiry = new Date(item.expires_at).getTime()
-            if (!Number.isNaN(expiry) && expiry <= now) return false
-          }
-
-          return true
-        })
+        // Verify access through the central subscription service.
+        const premiumResult = await hasPremiumAccess()
 
         if (!mounted) return
 
-        if (activeSubscription) {
+        if (premiumResult?.error) {
+          throw new Error(
+            'We could not verify your subscription. Please try again.'
+          )
+        }
+
+        if (premiumResult?.isPremium === true) {
           navigate('/premium', { replace: true })
           return
         }
@@ -205,7 +178,7 @@ function Dashboard() {
         if (mounted) {
           setAccessError(
             error?.message ||
-              'We could not verify your account. Please try again.',
+              'We could not verify your account. Please try again.'
           )
         }
       } finally {
@@ -220,9 +193,7 @@ function Dashboard() {
     }
   }, [navigate])
 
-  // ---------------------------------------------------------
-  // ROTATING PREMIUM ADVERTISEMENTS
-  // ---------------------------------------------------------
+  // ROTATING ADVERTISEMENTS
 
   useEffect(() => {
     const interval = window.setInterval(() => {
@@ -232,9 +203,49 @@ function Dashboard() {
     return () => window.clearInterval(interval)
   }, [])
 
-  // ---------------------------------------------------------
-  // LOADING AND ERROR STATES
-  // ---------------------------------------------------------
+  // CLOSE FEATURE INFORMATION WITH ESCAPE
+
+  useEffect(() => {
+    if (!selectedFeature) return
+
+    function handleEscape(event) {
+      if (event.key === 'Escape') {
+        setSelectedFeature(null)
+      }
+    }
+
+    window.addEventListener('keydown', handleEscape)
+
+    return () => {
+      window.removeEventListener('keydown', handleEscape)
+    }
+  }, [selectedFeature])
+
+  // LOGOUT
+
+  async function handleLogout() {
+    if (logoutLoading) return
+
+    setLogoutLoading(true)
+    setLogoutError('')
+
+    try {
+      await signOutUser()
+
+      // Only navigate after Supabase confirms sign-out.
+      navigate('/login', { replace: true })
+    } catch (error) {
+      console.error('LOGOUT ERROR:', error)
+
+      setLogoutError(
+        'We could not sign you out. Please check your connection and try again.'
+      )
+    } finally {
+      setLogoutLoading(false)
+    }
+  }
+
+  // LOADING STATE
 
   if (loading) {
     return (
@@ -246,6 +257,8 @@ function Dashboard() {
       </div>
     )
   }
+
+  // ACCESS ERROR
 
   if (accessError) {
     return (
@@ -266,6 +279,7 @@ function Dashboard() {
   const firstName = fullName.trim().split(/\s+/)[0] || 'Student'
 
   const isUniversity = profile?.learning_route === 'university'
+
   const examName = isUniversity
     ? 'University Learning'
     : `${profile?.exam_type || 'UTME'} Preparation`
@@ -283,6 +297,7 @@ function Dashboard() {
 
       <header className="dashboard-header">
         <button
+          type="button"
           className="dashboard-brand"
           onClick={() => navigate('/dashboard')}
           aria-label="Overmaths dashboard"
@@ -305,8 +320,43 @@ function Dashboard() {
             <span className="profile-name">{firstName}</span>
             <span className="profile-chevron">⌄</span>
           </button>
+
+          <button
+            type="button"
+            className="dashboard-logout"
+            onClick={handleLogout}
+            disabled={logoutLoading}
+          >
+            {logoutLoading ? (
+              <LoaderCircle className="login-spinner" size={16} />
+            ) : (
+              <LogOut size={16} />
+            )}
+            {logoutLoading ? 'Signing out...' : 'Logout'}
+          </button>
         </div>
       </header>
+
+      {/* LOGOUT ERROR */}
+
+      {logoutError && (
+        <div
+          role="alert"
+          style={{
+            maxWidth: '1160px',
+            width: '90%',
+            margin: '15px auto 0',
+            padding: '12px 16px',
+            border: '1px solid rgba(255,120,120,.3)',
+            borderRadius: '9px',
+            color: '#ffaaaa',
+            background: 'rgba(255,100,100,.08)',
+            fontSize: '12px',
+          }}
+        >
+          {logoutError}
+        </div>
+      )}
 
       <main className="dashboard-main">
 
@@ -384,7 +434,7 @@ function Dashboard() {
           </div>
         </section>
 
-        {/* LIMITED FREE ACCESS */}
+        {/* FREE ACCESS */}
 
         <section className="dashboard-section">
           <div className="section-heading">
@@ -486,9 +536,9 @@ function Dashboard() {
           </button>
         </section>
 
-        {/* FOOTER */}
-
       </main>
+
+      {/* FOOTER */}
 
       <footer className="dashboard-footer">
         <span>© 2026 Overmaths</span>

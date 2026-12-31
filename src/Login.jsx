@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   ArrowRight,
@@ -32,6 +32,92 @@ function Login() {
     setMessage(text)
     setMessageType(type)
   }
+
+
+  useEffect(() => {
+  let active = true
+
+  async function redirectExistingSession() {
+    if (!supabase) return
+
+    try {
+      const { data, error } = await supabase.auth.getSession()
+
+      if (error) throw error
+
+      const authUser = data?.session?.user
+
+      // No existing session: allow the login form to remain.
+      if (!authUser || !active) return
+
+      const { data: profile, error: profileError } = await supabase
+        .from('users')
+        .select(`
+          id,
+          auth_user_id,
+          full_name,
+          learning_route,
+          exam_type
+        `)
+        .eq('auth_user_id', authUser.id)
+        .maybeSingle()
+
+      if (!active) return
+
+      if (profileError) {
+        throw profileError
+      }
+
+      if (!profile) {
+        navigate('/student-profile', { replace: true })
+        return
+      }
+
+      const profileComplete =
+        Boolean(profile.full_name?.trim()) &&
+        Boolean(profile.learning_route) &&
+        (
+          profile.learning_route === 'university' ||
+          Boolean(profile.exam_type)
+        )
+
+      if (!profileComplete) {
+        navigate('/student-profile', { replace: true })
+        return
+      }
+
+      const premiumResult = await hasPremiumAccess()
+
+      if (!active) return
+
+      if (premiumResult?.error) {
+        showFeedback(
+          'We could not verify your subscription. Please try again.'
+        )
+        return
+      }
+
+      navigate(
+        premiumResult.isPremium ? '/premium' : '/dashboard',
+        { replace: true }
+      )
+    } catch (error) {
+      console.error('EXISTING SESSION CHECK:', error)
+
+      if (active) {
+        showFeedback(
+          'We could not verify your session. Please refresh and try again.'
+        )
+      }
+    }
+  }
+
+  redirectExistingSession()
+
+  return () => {
+    active = false
+  }
+}, [navigate])
 
   async function handleLogin(e) {
     e.preventDefault()
@@ -122,28 +208,25 @@ function Login() {
 
       // 5. Check premium access using the app profile ID.
       // subscriptions.user_id references users.id, not authUser.id.
-      let premium = false
+      // 5. Verify the student's subscription.
+const premiumResult = await hasPremiumAccess()
 
-      try {
-        const premiumResult = await hasPremiumAccess(profile.id)
+if (premiumResult?.error) {
+  console.error('PREMIUM CHECK ERROR:', premiumResult.error)
 
-        premium = premiumResult?.isPremium === true
+  showFeedback(
+    'Your account is signed in, but we could not verify your subscription. Please try again.'
+  )
+  return
+}
 
-        if (premiumResult?.error) {
-          console.error(
-            'PREMIUM CHECK ERROR:',
-            premiumResult.error
-          )
-          premium = false
-        }
-      } catch (subscriptionError) {
-        console.error(
-          'PREMIUM CHECK ERROR:',
-          subscriptionError
-        )
-        premium = false
-      }
+const premium = premiumResult?.isPremium === true
 
+// 6. Redirect to the correct dashboard.
+navigate(
+  premium ? '/premium' : '/dashboard',
+  { replace: true }
+)
       // 6. Preserve the existing destinations.
       if (premium) {
         navigate('/premium', { replace: true })
