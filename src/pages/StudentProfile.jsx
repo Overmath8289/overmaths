@@ -1,17 +1,25 @@
-import { useEffect, useState } from 'react'
+
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../supabaseClient'
-import logo from '../assets/overmaths-logo.png'
 import './StudentProfile.css'
+
+const steps = [
+  { number: '01', label: 'About you' },
+  { number: '02', label: 'Learning path' },
+  { number: '03', label: 'Exam details' },
+  { number: '04', label: 'Confirmation' },
+]
 
 function StudentProfile() {
   const navigate = useNavigate()
+  const redirectTimer = useRef(null)
 
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState('')
-
+  const [messageType, setMessageType] = useState('error')
   const [step, setStep] = useState(1)
 
   const [fullName, setFullName] = useState('')
@@ -19,256 +27,163 @@ function StudentProfile() {
   const [learningRoute, setLearningRoute] = useState('')
   const [examType, setExamType] = useState('')
 
-  // ============================================================
-  // LOAD CURRENT USER + PROFILE
-  // ============================================================
-
   useEffect(() => {
-    loadProfile()
-  }, [])
+    let mounted = true
 
-  const loadProfile = async () => {
-    try {
-      if (!supabase) {
-        setMessage('Supabase is not connected.')
-        setLoading(false)
-        return
-      }
+    async function loadProfile() {
+      try {
+        const {
+          data: { user: currentUser },
+          error: userError,
+        } = await supabase.auth.getUser()
 
-      const {
-        data: { user: currentUser },
-        error: userError,
-      } = await supabase.auth.getUser()
+        if (userError || !currentUser) {
+          navigate('/login', { replace: true })
+          return
+        }
 
-      if (userError || !currentUser) {
-        navigate('/login', { replace: true })
-        return
-      }
+        if (!mounted) return
 
-      setUser(currentUser)
-
-      // --------------------------------------------------------
-      // Load nickname from Supabase Auth metadata
-      // --------------------------------------------------------
-
-      setNickname(
-        currentUser.user_metadata?.nickname || ''
-      )
-
-      // --------------------------------------------------------
-      // Load student profile
-      //
-      // IMPORTANT:
-      // These are the ONLY profile columns currently
-      // available in your users table.
-      // --------------------------------------------------------
-
-      const {
-        data: profile,
-        error: profileError,
-      } = await supabase
-        .from('users')
-        .select(`
-          id,
-          auth_user_id,
-          email,
-          full_name,
-          learning_route,
-          exam_type
-        `)
-        .eq('auth_user_id', currentUser.id)
-        .maybeSingle()
-
-      if (profileError) {
-        console.error(
-          'PROFILE LOAD ERROR:',
-          profileError
+        setUser(currentUser)
+        setFullName(
+          currentUser.user_metadata?.full_name || ''
+        )
+        setNickname(
+          currentUser.user_metadata?.nickname || ''
         )
 
-        setMessage(
-          'Unable to load your student profile.'
-        )
+        const {
+          data: profile,
+          error: profileError,
+        } = await supabase
+          .from('users')
+          .select(`
+            id,
+            auth_user_id,
+            email,
+            full_name,
+            learning_route,
+            exam_type
+          `)
+          .eq('auth_user_id', currentUser.id)
+          .maybeSingle()
 
-        return
+        if (profileError) {
+          throw profileError
+        }
+
+        if (!mounted) return
+
+        if (profile) {
+          setFullName(profile.full_name || '')
+          setLearningRoute(profile.learning_route || '')
+          setExamType(profile.exam_type || '')
+        }
+      } catch (error) {
+        console.error('PROFILE LOAD ERROR:', error)
+
+        if (mounted) {
+          setMessage(
+            'We could not load your profile. Please refresh and try again.'
+          )
+          setMessageType('error')
+        }
+      } finally {
+        if (mounted) setLoading(false)
       }
-
-      if (profile) {
-        setFullName(profile.full_name || '')
-        setLearningRoute(
-          profile.learning_route || ''
-        )
-        setExamType(profile.exam_type || '')
-      }
-
-    } catch (error) {
-      console.error(
-        'PROFILE ERROR:',
-        error
-      )
-
-      setMessage(
-        'Unable to load your profile.'
-      )
-    } finally {
-      setLoading(false)
     }
-  }
 
-  // ============================================================
-  // NEXT STEP
-  // ============================================================
+    loadProfile()
+
+    return () => {
+      mounted = false
+      if (redirectTimer.current) {
+        clearTimeout(redirectTimer.current)
+      }
+    }
+  }, [navigate])
+
+  const showMessage = (text, type = 'error') => {
+    setMessage(text)
+    setMessageType(type)
+  }
 
   const nextStep = () => {
     setMessage('')
 
-    // STEP 1
     if (step === 1) {
       if (!fullName.trim()) {
-        setMessage(
-          'Please enter your full name.'
-        )
+        showMessage('Please enter your full name.')
         return
       }
 
       if (!nickname.trim()) {
-        setMessage(
-          'Please choose a nickname.'
-        )
+        showMessage('Please choose a nickname.')
         return
       }
     }
 
-    // STEP 2
-    if (step === 2) {
-      if (!learningRoute) {
-        setMessage(
-          'Please select your learning path.'
-        )
-        return
-      }
-    }
-
-    // STEP 3
-    if (step === 3) {
-      if (learningRoute === 'olevel') {
-        if (!examType) {
-          setMessage(
-            'Please select your examination.'
-          )
-          return
-        }
-      }
-    }
-
-    setStep(
-      (current) =>
-        Math.min(current + 1, 4)
-    )
-  }
-
-  // ============================================================
-  // PREVIOUS STEP
-  // ============================================================
-
-  const previousStep = () => {
-    setMessage('')
-
-    setStep(
-      (current) =>
-        Math.max(current - 1, 1)
-    )
-  }
-
-  // ============================================================
-  // SAVE PROFILE
-  // ============================================================
-
-  const saveProfile = async () => {
-    setMessage('')
-
-    if (!supabase || !user) {
-      setMessage(
-        'Supabase is not connected.'
-      )
+    if (step === 2 && !learningRoute) {
+      showMessage('Please select your learning path.')
       return
     }
 
+    if (step === 3 && learningRoute === 'olevel' && !examType) {
+      showMessage('Please select your examination.')
+      return
+    }
+
+    setStep(current => Math.min(current + 1, 4))
+  }
+
+  const previousStep = () => {
+    setMessage('')
+    setStep(current => Math.max(current - 1, 1))
+  }
+
+  const saveProfile = async () => {
+    if (!user || saving) return
+
+    setMessage('')
     setSaving(true)
 
     try {
-      // --------------------------------------------------------
-      // 1. SAVE NAME + NICKNAME TO AUTH METADATA
-      // --------------------------------------------------------
+      const cleanName = fullName.trim()
+      const cleanNickname = nickname.trim()
 
-      const {
-        error: authError,
-      } = await supabase.auth.updateUser({
-        data: {
-          full_name: fullName.trim(),
-          nickname: nickname.trim(),
-        },
-      })
-
-      if (authError) {
-        throw authError
-      }
-
-      // --------------------------------------------------------
-      // 2. SAVE PROFILE
-      //
-      // IMPORTANT:
-      // Only columns that actually exist in your
-      // users table are used here.
-      // --------------------------------------------------------
-
-      const {
-        error: profileError,
-      } = await supabase
+      const { error: profileError } = await supabase
         .from('users')
         .upsert(
           {
             auth_user_id: user.id,
             email: user.email,
-            full_name: fullName.trim(),
-
-            learning_route:
-              learningRoute,
-
-            exam_type:
-              learningRoute === 'olevel'
-                ? examType
-                : null,
+            full_name: cleanName,
+            learning_route: learningRoute,
+            exam_type: learningRoute === 'olevel' ? examType : null,
           },
-          {
-            onConflict: 'auth_user_id',
-          }
+          { onConflict: 'auth_user_id' }
         )
 
-      if (profileError) {
-        throw profileError
-      }
+      if (profileError) throw profileError
 
-      setMessage(
-        'Profile saved successfully!'
-      )
+      const { error: authError } = await supabase.auth.updateUser({
+        data: {
+          full_name: cleanName,
+          nickname: cleanNickname,
+        },
+      })
 
-      // --------------------------------------------------------
-      // 3. GO TO DASHBOARD
-      // --------------------------------------------------------
+      if (authError) throw authError
 
-      setTimeout(() => {
-        navigate('/dashboard', {
-          replace: true,
-        })
-      }, 700)
+      showMessage('Your profile has been saved successfully.', 'success')
 
+      redirectTimer.current = setTimeout(() => {
+        navigate('/dashboard', { replace: true })
+      }, 900)
     } catch (error) {
-      console.error(
-        'SAVE PROFILE ERROR:',
-        error
-      )
+      console.error('SAVE PROFILE ERROR:', error)
 
-      setMessage(
+      showMessage(
         error?.message ||
           'Unable to save your profile. Please try again.'
       )
@@ -277,603 +192,444 @@ function StudentProfile() {
     }
   }
 
-  // ============================================================
-  // LOADING
-  // ============================================================
-
   if (loading) {
     return (
       <div className="profile-loading">
-        <div className="profile-spinner"></div>
-
-        <p>
-          Loading your profile...
-        </p>
+        <div className="profile-spinner" />
+        <p>Preparing your learning experience...</p>
       </div>
     )
   }
 
-  // ============================================================
-  // PAGE
-  // ============================================================
+  const learningPathLabel =
+    learningRoute === 'olevel'
+      ? 'O-Level / Entrance'
+      : 'University'
 
   return (
     <div className="student-profile-page">
-
-      <div className="profile-orb profile-orb-one"></div>
-      <div className="profile-orb profile-orb-two"></div>
+      <div className="profile-background-glow profile-glow-one" />
+      <div className="profile-background-glow profile-glow-two" />
 
       <header className="profile-header">
-        <img
-          src={logo}
-          alt="Overmaths"
-        />
+        <a href="/" className="profile-brand" aria-label="Overmaths home">
+          <img src="/images/overmaths-logo.png" alt="Overmaths" />
+        </a>
+
+        <div className="profile-header-note">
+          <span className="profile-header-dot" />
+          STUDENT ONBOARDING
+        </div>
       </header>
 
       <main className="profile-main">
-
-        {/* ==================================================
-            INTRO
-        ================================================== */}
-
         <section className="profile-intro">
-
-          <p className="profile-eyebrow">
-            YOUR OVERMATHS PROFILE
-          </p>
+          <div className="profile-eyebrow">
+            <span />
+            YOUR LEARNING JOURNEY STARTS HERE
+          </div>
 
           <h1>
-            Let's personalize
+            Let's make learning
             <br />
-            your <span>learning.</span>
+            <span>personal.</span>
           </h1>
 
           <p>
-            Tell us a little about yourself so
-            Overmaths can give you the right
-            questions, subjects and practice
-            experience.
+            A few quick details will help us shape your Overmaths
+            experience around your goals, your examination and the
+            way you learn.
           </p>
-
         </section>
 
-        {/* ==================================================
-            PROGRESS
-        ================================================== */}
-
-        <div className="profile-progress">
-
-          <div
-            className={
-              step >= 1
-                ? 'progress-active'
-                : ''
-            }
-          />
-
-          <div
-            className={
-              step >= 2
-                ? 'progress-active'
-                : ''
-            }
-          />
-
-          <div
-            className={
-              step >= 3
-                ? 'progress-active'
-                : ''
-            }
-          />
-
-          <div
-            className={
-              step >= 4
-                ? 'progress-active'
-                : ''
-            }
-          />
-
-        </div>
-
-        <section className="profile-card">
-
-          {/* ==================================================
-              STEP 1
-          ================================================== */}
-
-          {step === 1 && (
-            <div className="profile-step">
-
-              <div className="step-heading">
-
-                <div className="step-number">
-                  01
-                </div>
-
-                <div>
-                  <h2>
-                    Tell us about yourself
-                  </h2>
-
-                  <p>
-                    We'll use this information
-                    to personalize your experience.
-                  </p>
-                </div>
-
-              </div>
-
-              <div className="profile-field">
-
-                <label>
-                  FULL NAME
-                </label>
-
-                <input
-                  type="text"
-                  placeholder="Enter your full name"
-                  value={fullName}
-                  onChange={(e) =>
-                    setFullName(
-                      e.target.value
-                    )
-                  }
-                />
-
-              </div>
-
-              <div className="profile-field">
-
-                <label>
-                  NICKNAME
-                </label>
-
-                <input
-                  type="text"
-                  placeholder="What should we call you?"
-                  value={nickname}
-                  onChange={(e) =>
-                    setNickname(
-                      e.target.value
-                    )
-                  }
-                />
-
-                <small>
-                  This is the name Overmaths
-                  can use when welcoming you.
-                </small>
-
-              </div>
-
-              {message && (
-                <p className="profile-message">
-                  {message}
-                </p>
-              )}
-
-              <div className="profile-actions">
-
-                <button
-                  type="button"
-                  className="profile-primary-button"
-                  onClick={nextStep}
-                >
-                  Continue
-                  <span>→</span>
-                </button>
-
-              </div>
-
+        <section className="profile-workspace">
+          <div className="profile-progress-header">
+            <div>
+              <span className="profile-progress-caption">
+                PROFILE SETUP
+              </span>
+              <strong>Step {step} of 4</strong>
             </div>
-          )}
 
-          {/* ==================================================
-              STEP 2
-          ================================================== */}
+            <span className="profile-progress-percent">
+              {step * 25}% complete
+            </span>
+          </div>
 
-          {step === 2 && (
-            <div className="profile-step">
+          <div
+            className="profile-progress-track"
+            role="progressbar"
+            aria-valuenow={step * 25}
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-label="Profile setup progress"
+          >
+            <div
+              className="profile-progress-fill"
+              style={{ width: `${step * 25}%` }}
+            />
+          </div>
 
-              <div className="step-heading">
+          <nav className="profile-step-navigation" aria-label="Profile steps">
+            {steps.map((item, index) => {
+              const stepNumber = index + 1
+              const completed = stepNumber < step
+              const active = stepNumber === step
 
-                <div className="step-number">
-                  02
-                </div>
-
-                <div>
-                  <h2>
-                    Choose your learning path
-                  </h2>
-
-                  <p>
-                    This helps us show you
-                    the right questions.
-                  </p>
-                </div>
-
-              </div>
-
-              <div className="route-section">
-
-                <p className="route-label">
-                  SELECT PATH
-                </p>
-
-                <div className="goal-grid">
-
-                  <button
-                    type="button"
-                    className={`goal-card ${
-                      learningRoute === 'olevel'
-                        ? 'selected'
-                        : ''
-                    }`}
-                    onClick={() =>
-                      setLearningRoute(
-                        'olevel'
-                      )
-                    }
-                  >
-
-                    <div className="goal-icon">
-                      O
-                    </div>
-
-                    <div>
-                      <strong>
-                        O-Level / Entrance
-                      </strong>
-
-                      <span>
-                        JAMB, WAEC, NECO & NABTEB
-                      </span>
-                    </div>
-
-                    {learningRoute ===
-                      'olevel' && (
-                      <div className="goal-check">
-                        ✓
-                      </div>
-                    )}
-
-                  </button>
-
-                  <button
-                    type="button"
-                    className={`goal-card ${
-                      learningRoute ===
-                      'university'
-                        ? 'selected'
-                        : ''
-                    }`}
-                    onClick={() =>
-                      setLearningRoute(
-                        'university'
-                      )
-                    }
-                  >
-
-                    <div className="goal-icon">
-                      U
-                    </div>
-
-                    <div>
-                      <strong>
-                        University
-                      </strong>
-
-                      <span>
-                        University courses
-                        and subjects
-                      </span>
-                    </div>
-
-                    {learningRoute ===
-                      'university' && (
-                      <div className="goal-check">
-                        ✓
-                      </div>
-                    )}
-
-                  </button>
-
-                </div>
-
-              </div>
-
-              {message && (
-                <p className="profile-message">
-                  {message}
-                </p>
-              )}
-
-              <div className="profile-actions">
-
-                <button
-                  type="button"
-                  className="profile-back-button"
-                  onClick={previousStep}
+              return (
+                <div
+                  className={`profile-step-indicator ${
+                    active ? 'is-active' : ''
+                  } ${completed ? 'is-complete' : ''}`}
+                  key={item.number}
                 >
-                  Back
-                </button>
-
-                <button
-                  type="button"
-                  className="profile-primary-button"
-                  onClick={nextStep}
-                >
-                  Continue
-                  <span>→</span>
-                </button>
-
-              </div>
-
-            </div>
-          )}
-
-          {/* ==================================================
-              STEP 3
-          ================================================== */}
-
-          {step === 3 && (
-            <div className="profile-step">
-
-              <div className="step-heading">
-
-                <div className="step-number">
-                  03
+                  <span className="profile-step-indicator-number">
+                    {completed ? '✓' : item.number}
+                  </span>
+                  <span className="profile-step-indicator-label">
+                    {item.label}
+                  </span>
                 </div>
+              )
+            })}
+          </nav>
 
-                <div>
-                  <h2>
-                    Tell us about your route
-                  </h2>
-
-                  <p>
-                    Choose the examination that
-                    matches your learning path.
-                  </p>
-                </div>
-
-              </div>
-
-              {learningRoute ===
-                'olevel' && (
-                <div className="profile-field">
-
-                  <label>
-                    EXAM TYPE
-                  </label>
-
-                  <select
-                    value={examType}
-                    onChange={(e) =>
-                      setExamType(
-                        e.target.value
-                      )
-                    }
-                  >
-
-                    <option value="">
-                      Select examination
-                    </option>
-
-                    <option value="JAMB / UTME">
-                      JAMB / UTME
-                    </option>
-
-                    <option value="WAEC / SSCE">
-                      WAEC / SSCE
-                    </option>
-
-                    <option value="NECO">
-                      NECO
-                    </option>
-
-                    <option value="NABTEB">
-                      NABTEB
-                    </option>
-
-                  </select>
-
-                </div>
-              )}
-
-              {learningRoute ===
-                'university' && (
-                <div className="profile-university-info">
-
-                  <div className="goal-icon">
-                    U
-                  </div>
-
+          <div className="profile-card">
+            {step === 1 && (
+              <div className="profile-step" key="step-one">
+                <div className="profile-step-heading">
+                  <div className="profile-step-icon">01</div>
                   <div>
-                    <strong>
-                      University Learning
-                    </strong>
-
+                    <span className="profile-section-kicker">
+                      LET'S GET ACQUAINTED
+                    </span>
+                    <h2>Tell us about yourself</h2>
                     <p>
-                      Your university course and
-                      individual subjects can be
-                      configured later from your
-                      dashboard.
+                      What should we know about the person behind the
+                      learning journey?
                     </p>
                   </div>
-
-                </div>
-              )}
-
-              {message && (
-                <p className="profile-message">
-                  {message}
-                </p>
-              )}
-
-              <div className="profile-actions">
-
-                <button
-                  type="button"
-                  className="profile-back-button"
-                  onClick={previousStep}
-                >
-                  Back
-                </button>
-
-                <button
-                  type="button"
-                  className="profile-primary-button"
-                  onClick={nextStep}
-                >
-                  Review Profile
-                  <span>→</span>
-                </button>
-
-              </div>
-
-            </div>
-          )}
-
-          {/* ==================================================
-              STEP 4
-          ================================================== */}
-
-          {step === 4 && (
-            <div className="profile-step">
-
-              <div className="step-heading">
-
-                <div className="step-number">
-                  04
                 </div>
 
-                <div>
-                  <h2>
-                    Your profile is ready
-                  </h2>
+                <div className="profile-fields">
+                  <div className="profile-field">
+                    <label htmlFor="profile-full-name">Full name</label>
+                    <input
+                      id="profile-full-name"
+                      type="text"
+                      autoComplete="name"
+                      placeholder="e.g. Alex Johnson"
+                      value={fullName}
+                      onChange={event => setFullName(event.target.value)}
+                    />
+                    <small>Use the name you want associated with your account.</small>
+                  </div>
 
+                  <div className="profile-field">
+                    <label htmlFor="profile-nickname">Preferred name</label>
+                    <input
+                      id="profile-nickname"
+                      type="text"
+                      placeholder="What should we call you?"
+                      value={nickname}
+                      onChange={event => setNickname(event.target.value)}
+                    />
+                    <small>
+                      Your preferred name can appear in greetings and
+                      learning messages.
+                    </small>
+                  </div>
+                </div>
+
+                <div className="profile-tip">
+                  <span className="profile-tip-icon">✦</span>
                   <p>
-                    Check your information
-                    before entering Overmaths.
+                    Your learning experience should feel like yours.
+                    Let's start with the basics.
                   </p>
                 </div>
 
+                {message && (
+                  <p className={`profile-message ${messageType}`} role="alert">
+                    {message}
+                  </p>
+                )}
+
+                <div className="profile-actions">
+                  <button
+                    type="button"
+                    className="profile-primary-button"
+                    onClick={nextStep}
+                  >
+                    Continue <span>→</span>
+                  </button>
+                </div>
               </div>
+            )}
 
-              <div className="profile-summary">
-
-                <div className="summary-row">
-
-                  <span>
-                    Name
-                  </span>
-
-                  <strong>
-                    {fullName}
-                  </strong>
-
-                </div>
-
-                <div className="summary-row">
-
-                  <span>
-                    Nickname
-                  </span>
-
-                  <strong>
-                    {nickname}
-                  </strong>
-
-                </div>
-
-                <div className="summary-row">
-
-                  <span>
-                    Learning path
-                  </span>
-
-                  <strong>
-                    {learningRoute ===
-                    'olevel'
-                      ? 'O-Level / Entrance'
-                      : 'University'}
-                  </strong>
-
-                </div>
-
-                {examType && (
-                  <div className="summary-row">
-
-                    <span>
-                      Exam
+            {step === 2 && (
+              <div className="profile-step" key="step-two">
+                <div className="profile-step-heading">
+                  <div className="profile-step-icon">02</div>
+                  <div>
+                    <span className="profile-section-kicker">
+                      CHOOSE YOUR DIRECTION
                     </span>
+                    <h2>What's your learning path?</h2>
+                    <p>
+                      Select the option that best describes what you
+                      are currently studying for.
+                    </p>
+                  </div>
+                </div>
 
-                    <strong>
-                      {examType}
-                    </strong>
+                <div className="profile-choice-list">
+                  <button
+                    type="button"
+                    className={`profile-choice-card ${
+                      learningRoute === 'olevel' ? 'selected' : ''
+                    }`}
+                    aria-pressed={learningRoute === 'olevel'}
+                    onClick={() => setLearningRoute('olevel')}
+                  >
+                    <span className="profile-choice-icon">O</span>
+                    <span className="profile-choice-copy">
+                      <strong>O-Level & Entrance Examinations</strong>
+                      <small>JAMB, WAEC, NECO and NABTEB</small>
+                      <span className="profile-choice-description">
+                        Prepare for secondary school and university
+                        entrance examinations.
+                      </span>
+                    </span>
+                    <span className="profile-choice-check">
+                      {learningRoute === 'olevel' ? '✓' : ''}
+                    </span>
+                  </button>
 
+                  <button
+                    type="button"
+                    className={`profile-choice-card ${
+                      learningRoute === 'university' ? 'selected' : ''
+                    }`}
+                    aria-pressed={learningRoute === 'university'}
+                    onClick={() => setLearningRoute('university')}
+                  >
+                    <span className="profile-choice-icon university">U</span>
+                    <span className="profile-choice-copy">
+                      <strong>University Learning</strong>
+                      <small>University courses and subjects</small>
+                      <span className="profile-choice-description">
+                        Practise and strengthen your knowledge across
+                        university-level subjects.
+                      </span>
+                    </span>
+                    <span className="profile-choice-check">
+                      {learningRoute === 'university' ? '✓' : ''}
+                    </span>
+                  </button>
+                </div>
+
+                {message && (
+                  <p className={`profile-message ${messageType}`} role="alert">
+                    {message}
+                  </p>
+                )}
+
+                <div className="profile-actions">
+                  <button
+                    type="button"
+                    className="profile-back-button"
+                    onClick={previousStep}
+                  >
+                    ← Back
+                  </button>
+                  <button
+                    type="button"
+                    className="profile-primary-button"
+                    onClick={nextStep}
+                  >
+                    Continue <span>→</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {step === 3 && (
+              <div className="profile-step" key="step-three">
+                <div className="profile-step-heading">
+                  <div className="profile-step-icon">03</div>
+                  <div>
+                    <span className="profile-section-kicker">
+                      YOUR STUDY DETAILS
+                    </span>
+                    <h2>
+                      {learningRoute === 'university'
+                        ? 'Your university journey'
+                        : 'Which exam are you preparing for?'}
+                    </h2>
+                    <p>
+                      {learningRoute === 'university'
+                        ? 'You can configure your course and subjects from your dashboard.'
+                        : 'Choose your examination so we can align your practice with your goal.'}
+                    </p>
+                  </div>
+                </div>
+
+                {learningRoute === 'olevel' ? (
+                  <div className="profile-field profile-exam-field">
+                    <label htmlFor="profile-exam-type">
+                      SELECT YOUR EXAMINATION
+                    </label>
+                    <select
+                      id="profile-exam-type"
+                      value={examType}
+                      onChange={event => setExamType(event.target.value)}
+                    >
+                      <option value="">Choose an examination</option>
+                      <option value="JAMB / UTME">JAMB / UTME</option>
+                      <option value="WAEC / SSCE">WAEC / SSCE</option>
+                      <option value="NECO">NECO</option>
+                      <option value="NABTEB">NABTEB</option>
+                    </select>
+                    <small>
+                      You can update your examination details later if
+                      your plans change.
+                    </small>
+                  </div>
+                ) : (
+                  <div className="profile-university-panel">
+                    <div className="profile-university-symbol">U</div>
+                    <div>
+                      <strong>University learning selected</strong>
+                      <p>
+                        Your course and individual subjects can be
+                        configured later from your student dashboard.
+                        Your profile will be set up for the university
+                        learning path.
+                      </p>
+                    </div>
                   </div>
                 )}
 
+                {message && (
+                  <p className={`profile-message ${messageType}`} role="alert">
+                    {message}
+                  </p>
+                )}
+
+                <div className="profile-actions">
+                  <button
+                    type="button"
+                    className="profile-back-button"
+                    onClick={previousStep}
+                  >
+                    ← Back
+                  </button>
+                  <button
+                    type="button"
+                    className="profile-primary-button"
+                    onClick={nextStep}
+                  >
+                    Review profile <span>→</span>
+                  </button>
+                </div>
               </div>
+            )}
 
-              {message && (
-                <p className="profile-success">
-                  {message}
-                </p>
-              )}
+            {step === 4 && (
+              <div className="profile-step" key="step-four">
+                <div className="profile-review-intro">
+                  <div className="profile-review-success-icon">✓</div>
+                  <span className="profile-section-kicker">
+                    ONE LAST CHECK
+                  </span>
+                  <h2>Your learning profile</h2>
+                  <p>
+                    Review your details below. You can go back and
+                    make changes before saving.
+                  </p>
+                </div>
 
-              <div className="profile-actions">
-
-                <button
-                  type="button"
-                  className="profile-back-button"
-                  onClick={previousStep}
-                  disabled={saving}
-                >
-                  Back
-                </button>
-
-                <button
-                  type="button"
-                  className="profile-primary-button"
-                  onClick={saveProfile}
-                  disabled={saving}
-                >
-
-                  {saving
-                    ? 'Saving...'
-                    : 'Enter Overmaths'}
-
-                  {!saving && (
-                    <span>→</span>
+                <div className="profile-summary">
+                  <div className="profile-summary-row">
+                    <span>Full name</span>
+                    <strong>{fullName.trim()}</strong>
+                  </div>
+                  <div className="profile-summary-row">
+                    <span>Preferred name</span>
+                    <strong>{nickname.trim()}</strong>
+                  </div>
+                  <div className="profile-summary-row">
+                    <span>Learning path</span>
+                    <strong>{learningPathLabel}</strong>
+                  </div>
+                  {learningRoute === 'olevel' && (
+                    <div className="profile-summary-row">
+                      <span>Examination</span>
+                      <strong>{examType}</strong>
+                    </div>
                   )}
+                </div>
 
-                </button>
+                <div className="profile-final-note">
+                  <span>✦</span>
+                  <p>
+                    You're all set. Save your profile to continue to
+                    your Overmaths student dashboard.
+                  </p>
+                </div>
 
+                {message && (
+                  <p
+                    className={`profile-message ${messageType}`}
+                    role={messageType === 'error' ? 'alert' : 'status'}
+                  >
+                    {message}
+                  </p>
+                )}
+
+                <div className="profile-actions">
+                  <button
+                    type="button"
+                    className="profile-back-button"
+                    onClick={previousStep}
+                    disabled={saving}
+                  >
+                    ← Back
+                  </button>
+                  <button
+                    type="button"
+                    className="profile-primary-button"
+                    onClick={saveProfile}
+                    disabled={saving}
+                  >
+                    {saving ? (
+                      <>
+                        <span className="profile-button-spinner" />
+                        Saving profile...
+                      </>
+                    ) : (
+                      <>
+                        Enter Overmaths <span>→</span>
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
+            )}
+          </div>
 
-            </div>
-          )}
-
+          <div className="profile-security-note">
+            <span>✓</span>
+            Your profile details are securely saved to your account.
+          </div>
         </section>
-
       </main>
 
       <footer className="profile-footer">
-
-        <span>
-          Overmaths
-        </span>
-
-        <span>
-          Smart Exam Practice
-        </span>
-
+        <span>© {new Date().getFullYear()} Overmaths</span>
+        <span>Learn. Practise. Grow.</span>
       </footer>
-
     </div>
   )
 }

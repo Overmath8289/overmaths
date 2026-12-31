@@ -1,20 +1,55 @@
-import { useState } from 'react'
+
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from './supabaseClient'
 import './ResetPassword.css'
 
 function ResetPassword() {
+  const navigate = useNavigate()
+
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
-
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
-
   const [message, setMessage] = useState('')
   const [success, setSuccess] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [checkingSession, setCheckingSession] = useState(true)
+  const [validSession, setValidSession] = useState(false)
 
-  const navigate = useNavigate()
+  useEffect(() => {
+    let active = true
+
+    const checkRecoverySession = async () => {
+      try {
+        const { data, error } = await supabase.auth.getSession()
+
+        if (error) throw error
+
+        if (!active) return
+
+        const session = data?.session
+        const isRecovery =
+          window.location.hash.includes('type=recovery')
+
+        setValidSession(Boolean(session && isRecovery))
+      } catch (error) {
+        console.error('Recovery session error:', error)
+
+        if (active) {
+          setValidSession(false)
+        }
+      } finally {
+        if (active) setCheckingSession(false)
+      }
+    }
+
+    checkRecoverySession()
+
+    return () => {
+      active = false
+    }
+  }, [])
 
   const passwordRules = {
     length: password.length >= 8,
@@ -31,8 +66,12 @@ function ResetPassword() {
 
   const handlePasswordUpdate = async (e) => {
     e.preventDefault()
-
     setMessage('')
+
+    if (!validSession) {
+      setMessage('Your password reset link is invalid or expired. Request a new one.')
+      return
+    }
 
     if (!strongPassword) {
       setMessage('Please meet all password requirements.')
@@ -44,13 +83,6 @@ function ResetPassword() {
       return
     }
 
-    if (!supabase) {
-      setMessage(
-        'Password reset is available on the live Overmaths website. Local testing is currently running without Supabase.'
-      )
-      return
-    }
-
     setLoading(true)
 
     try {
@@ -58,23 +90,18 @@ function ResetPassword() {
         password,
       })
 
-      if (error) {
-        setMessage(error.message)
-        setLoading(false)
-        return
-      }
+      if (error) throw error
 
       setSuccess(true)
 
-      /*
-        Give Supabase a moment to finish the password update
-        before moving the user to the login page.
-      */
+      await supabase.auth.signOut()
+
       setTimeout(() => {
-        supabase.auth.signOut()
-        navigate('/login')
-      }, 2500)
+        navigate('/login', { replace: true })
+      }, 2000)
     } catch (error) {
+      console.error('PASSWORD UPDATE ERROR:', error)
+
       setMessage(
         error?.message ||
           'Something went wrong while updating your password.'
@@ -84,15 +111,49 @@ function ResetPassword() {
     }
   }
 
+  if (checkingSession) {
+    return (
+      <div className="reset-page">
+        <div className="reset-card">
+          <p>Checking your password reset link...</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (!validSession && !success) {
+    return (
+      <div className="reset-page">
+        <div className="reset-card">
+          <div className="reset-logo">
+            <img src="/images/overmaths-logo.png" alt="Overmaths Logo" />
+          </div>
+
+          <h1>Reset Link Expired</h1>
+
+          <p className="reset-description">
+            This password reset link is invalid or has expired.
+            Please request a new password reset link.
+          </p>
+
+          <Link to="/forgot-password" className="back-login-btn">
+            Request New Reset Link
+          </Link>
+
+          <div className="reset-brand">
+            <span>Overmaths</span>
+            <small>Smart Exam Practice</small>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="reset-page">
       <div className="reset-card">
-
         <div className="reset-logo">
-          <img
-            src="/src/assets/overmaths-logo.png"
-            alt="Overmaths Logo"
-          />
+          <img src="/images/overmaths-logo.png" alt="Overmaths Logo" />
         </div>
 
         {!success ? (
@@ -100,13 +161,10 @@ function ResetPassword() {
             <h1>Create New Password</h1>
 
             <p className="reset-description">
-              Create a strong new password for your Overmaths
-              account.
+              Create a strong new password for your Overmaths account.
             </p>
 
             <form onSubmit={handlePasswordUpdate}>
-
-              {/* New Password */}
               <div className="password-input-wrapper">
                 <input
                   type={showPassword ? 'text' : 'password'}
@@ -121,88 +179,36 @@ function ResetPassword() {
                 <button
                   type="button"
                   className="password-toggle"
-                  onClick={() =>
-                    setShowPassword(!showPassword)
-                  }
+                  onClick={() => setShowPassword(!showPassword)}
                   disabled={loading}
                 >
                   {showPassword ? 'Hide' : 'Show'}
                 </button>
               </div>
 
-              {/* Password Rules */}
               <div className="password-rules">
-
-                <p
-                  className={
-                    passwordRules.length
-                      ? 'valid'
-                      : 'invalid'
-                  }
-                >
-                  {passwordRules.length ? '✓' : '✗'} At least
-                  8 characters
-                </p>
-
-                <p
-                  className={
-                    passwordRules.uppercase
-                      ? 'valid'
-                      : 'invalid'
-                  }
-                >
-                  {passwordRules.uppercase ? '✓' : '✗'} One
-                  uppercase letter
-                </p>
-
-                <p
-                  className={
-                    passwordRules.lowercase
-                      ? 'valid'
-                      : 'invalid'
-                  }
-                >
-                  {passwordRules.lowercase ? '✓' : '✗'} One
-                  lowercase letter
-                </p>
-
-                <p
-                  className={
-                    passwordRules.number
-                      ? 'valid'
-                      : 'invalid'
-                  }
-                >
-                  {passwordRules.number ? '✓' : '✗'} One
-                  number
-                </p>
-
-                <p
-                  className={
-                    passwordRules.special
-                      ? 'valid'
-                      : 'invalid'
-                  }
-                >
-                  {passwordRules.special ? '✓' : '✗'} One
-                  special character
-                </p>
-
+                {Object.entries({
+                  length: 'At least 8 characters',
+                  uppercase: 'One uppercase letter',
+                  lowercase: 'One lowercase letter',
+                  number: 'One number',
+                  special: 'One special character',
+                }).map(([rule, label]) => (
+                  <p
+                    key={rule}
+                    className={passwordRules[rule] ? 'valid' : 'invalid'}
+                  >
+                    {passwordRules[rule] ? '✓' : '✗'} {label}
+                  </p>
+                ))}
               </div>
 
-              {/* Confirm Password */}
               <div className="password-input-wrapper">
                 <input
-                  type={
-                    showConfirmPassword
-                      ? 'text'
-                      : 'password'
-                  }
+                  type={showConfirmPassword ? 'text' : 'password'}
                   placeholder="Confirm New Password"
                   value={confirmPassword}
-                  onChange={(e) =>
-                    setConfirmPassword(e.target.value)
-                  }
+                  onChange={(e) => setConfirmPassword(e.target.value)}
                   required
                   disabled={loading}
                   autoComplete="new-password"
@@ -212,9 +218,7 @@ function ResetPassword() {
                   type="button"
                   className="password-toggle"
                   onClick={() =>
-                    setShowConfirmPassword(
-                      !showConfirmPassword
-                    )
+                    setShowConfirmPassword(!showConfirmPassword)
                   }
                   disabled={loading}
                 >
@@ -223,11 +227,7 @@ function ResetPassword() {
               </div>
 
               {confirmPassword.length > 0 && (
-                <p
-                  className={
-                    passwordsMatch ? 'valid' : 'invalid'
-                  }
-                >
+                <p className={passwordsMatch ? 'valid' : 'invalid'}>
                   {passwordsMatch
                     ? '✓ Passwords match'
                     : '✗ Passwords do not match'}
@@ -236,52 +236,37 @@ function ResetPassword() {
 
               <button
                 type="submit"
-                disabled={
-                  loading ||
-                  !strongPassword ||
-                  !passwordsMatch
-                }
+                disabled={loading || !strongPassword || !passwordsMatch}
               >
-                {loading
-                  ? 'Updating Password...'
-                  : 'Update Password'}
+                {loading ? 'Updating Password...' : 'Update Password'}
               </button>
-
             </form>
 
             {message && (
-              <p className="reset-message">
+              <p className="reset-message" role="alert">
                 {message}
               </p>
             )}
 
             <div className="reset-back">
-              <Link to="/login">
-                ← Back to Sign In
-              </Link>
+              <Link to="/login">← Back to Sign In</Link>
             </div>
           </>
         ) : (
           <>
-            <div className="success-icon">
-              ✓
-            </div>
+            <div className="success-icon">✓</div>
 
             <h1>Password Updated!</h1>
 
             <p className="reset-description">
-              Your Overmaths password has been changed
-              successfully.
+              Your Overmaths password has been changed successfully.
             </p>
 
             <p className="reset-description">
               Redirecting you to the sign-in page...
             </p>
 
-            <Link
-              to="/login"
-              className="back-login-btn"
-            >
+            <Link to="/login" className="back-login-btn">
               Sign In Now
             </Link>
           </>
@@ -291,7 +276,6 @@ function ResetPassword() {
           <span>Overmaths</span>
           <small>Smart Exam Practice</small>
         </div>
-
       </div>
     </div>
   )
