@@ -2249,7 +2249,7 @@ const goToQuestion = (index) => {
               key={currentIndex}
               data-direction={transitionDirection}>
 
-              </div>
+              
             <div className="pq-question-card-top">
               <div className="pq-question-tags">
                 <span className="pq-question-number">
