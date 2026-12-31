@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -11,6 +10,7 @@ import {
   FileText,
   GraduationCap,
   Plus,
+  Search,
   Settings2,
   Sparkles,
   Target,
@@ -20,6 +20,7 @@ import {
   Eye,
   Brain,
   ListChecks,
+  X,
 } from "lucide-react";
 import "./MyExamSetup.css";
 
@@ -41,13 +42,6 @@ const SUBJECT_STYLES = [
   { icon: "⌘", color: "purple" },
 ];
 
-const normalizeSubject = (value) =>
-  String(value || "")
-    .normalize("NFKC")
-    .trim()
-    .replace(/\s+/g, " ")
-    .toLowerCase();
-
 const DEFAULT_ENVIRONMENT = {
   shuffleQuestions: true,
   shuffleOptions: false,
@@ -58,12 +52,75 @@ const DEFAULT_ENVIRONMENT = {
   explanationsAfterSubmission: true,
 };
 
+const normalizeSubject = (value) =>
+  String(value || "")
+    .normalize("NFKC")
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLowerCase();
+
 const makeSubject = (name) => ({
   subject: name,
   question_count: 20,
   difficulty: "mixed",
   topics: "",
 });
+
+const environmentOptions = [
+  {
+    key: "shuffleQuestions",
+    title: "Shuffle questions",
+    description: "Change the order of questions.",
+    icon: Shuffle,
+  },
+  {
+    key: "shuffleOptions",
+    title: "Shuffle answer options",
+    description: "Mix the multiple-choice options.",
+    icon: ListChecks,
+  },
+  {
+    key: "allowQuestionNavigation",
+    title: "Free question navigation",
+    description: "Move between questions freely.",
+    icon: ArrowRight,
+  },
+  {
+    key: "allowReview",
+    title: "Review before submission",
+    description: "Return to your answers before finishing.",
+    icon: Eye,
+  },
+  {
+    key: "showTimer",
+    title: "Display examination timer",
+    description: "Keep the remaining time visible.",
+    icon: Clock3,
+  },
+  {
+    key: "showProgress",
+    title: "Display progress",
+    description: "See your answered-question progress.",
+    icon: Target,
+  },
+  {
+    key: "explanationsAfterSubmission",
+    title: "Show explanations after submission",
+    description: "Learn from your answers after the exam.",
+    icon: Brain,
+  },
+];
+
+const durationOptions = [
+  { value: "15", label: "15 min" },
+  { value: "30", label: "30 min" },
+  { value: "45", label: "45 min" },
+  { value: "60", label: "1 hour" },
+  { value: "90", label: "1 hr 30 min" },
+  { value: "120", label: "2 hours" },
+  { value: "150", label: "2 hr 30 min" },
+  { value: "180", label: "3 hours" },
+];
 
 export default function MyExamSetup() {
   const navigate = useNavigate();
@@ -72,88 +129,71 @@ export default function MyExamSetup() {
   const [examDate, setExamDate] = useState("");
   const [targetScore, setTargetScore] = useState("70");
   const [durationMinutes, setDurationMinutes] = useState("60");
+
   const [subjects, setSubjects] = useState([]);
-  const [environment, setEnvironment] = useState(DEFAULT_ENVIRONMENT);
-  const [error, setError] = useState("");
-  const [activeSection, setActiveSection] = useState("subjects");
-
   const [availableSubjects, setAvailableSubjects] = useState([]);
-const [subjectsLoading, setSubjectsLoading] = useState(true);
-const [subjectsError, setSubjectsError] = useState("");
+  const [subjectSearch, setSubjectSearch] = useState("");
 
-const loadSubjects = useCallback(async () => {
-  try {
-    setSubjectsError("");
+  const [environment, setEnvironment] = useState(DEFAULT_ENVIRONMENT);
+  const [subjectsLoading, setSubjectsLoading] = useState(true);
+  const [subjectsError, setSubjectsError] = useState("");
+  const [error, setError] = useState("");
 
-    const response = await fetch(
-      `${API_BASE}/api/practice/subjects`,
-      {
+  const loadSubjects = useCallback(async () => {
+    try {
+      setSubjectsError("");
+
+      const response = await fetch(`${API_BASE}/api/practice/subjects`, {
         method: "GET",
-        headers: {
-          Accept: "application/json",
-        },
+        headers: { Accept: "application/json" },
         cache: "no-store",
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Unable to load subjects.");
       }
-    );
 
-    const data = await response.json();
+      const receivedSubjects = Array.isArray(data.subjects)
+        ? data.subjects
+        : [];
 
-    if (!response.ok) {
-      throw new Error(
-        data.error || "Unable to load subjects."
+      const uniqueSubjects = new Map();
+
+      receivedSubjects.forEach((subject) => {
+        if (typeof subject !== "string" || !subject.trim()) return;
+
+        const cleanName = subject.trim().replace(/\s+/g, " ");
+        const key = normalizeSubject(cleanName);
+
+        if (!uniqueSubjects.has(key)) {
+          uniqueSubjects.set(key, cleanName);
+        }
+      });
+
+      setAvailableSubjects(
+        [...uniqueSubjects.values()].sort((a, b) => a.localeCompare(b))
       );
+    } catch (err) {
+      console.error("MY EXAM SUBJECT ERROR:", err);
+      setSubjectsError(err.message || "Unable to load subjects.");
+    } finally {
+      setSubjectsLoading(false);
     }
+  }, []);
 
-    const receivedSubjects = Array.isArray(data.subjects)
-      ? data.subjects
-      : [];
-
-    const uniqueSubjects = new Map();
-
-    receivedSubjects.forEach((subject) => {
-      if (typeof subject !== "string" || !subject.trim()) {
-        return;
-      }
-
-      const cleanName = subject.trim().replace(/\s+/g, " ");
-      const key = normalizeSubject(cleanName);
-
-      if (!uniqueSubjects.has(key)) {
-        uniqueSubjects.set(key, cleanName);
-      }
-    });
-
-    setAvailableSubjects(
-      [...uniqueSubjects.values()].sort((a, b) =>
-        a.localeCompare(b)
-      )
-    );
-  } catch (error) {
-    console.error("MY EXAM SUBJECT ERROR:", error);
-    setSubjectsError(error.message);
-  } finally {
-    setSubjectsLoading(false);
-  }
-}, []);
-
-useEffect(() => {
-  loadSubjects();
-
-  const interval = window.setInterval(() => {
+  useEffect(() => {
     loadSubjects();
-  }, 30000);
 
-  const handleFocus = () => {
-    loadSubjects();
-  };
+    const handleFocus = () => loadSubjects();
 
-  window.addEventListener("focus", handleFocus);
+    window.addEventListener("focus", handleFocus);
 
-  return () => {
-    window.clearInterval(interval);
-    window.removeEventListener("focus", handleFocus);
-  };
-}, [loadSubjects]);
+    return () => {
+      window.removeEventListener("focus", handleFocus);
+    };
+  }, [loadSubjects]);
 
   const totalQuestions = useMemo(
     () =>
@@ -164,54 +204,65 @@ useEffect(() => {
     [subjects]
   );
 
+  const remainingQuestions = Math.max(0, 100 - totalQuestions);
+
+  const filteredSubjects = useMemo(() => {
+    const selectedNames = new Set(
+      subjects.map((item) => normalizeSubject(item.subject))
+    );
+
+    return availableSubjects.filter((name) => {
+      const notSelected = !selectedNames.has(normalizeSubject(name));
+      const matchesSearch = normalizeSubject(name).includes(
+        normalizeSubject(subjectSearch)
+      );
+
+      return notSelected && matchesSearch;
+    });
+  }, [availableSubjects, subjects, subjectSearch]);
+
   const updateSubject = (name, field, value) => {
     setSubjects((current) =>
       current.map((item) =>
         item.subject === name ? { ...item, [field]: value } : item
       )
     );
+    setError("");
   };
 
   const addSubject = (name) => {
-  const cleanName = String(name || "").trim();
+    const cleanName = String(name || "").trim();
+    if (!cleanName) return;
 
-  if (!cleanName) return;
-
-  const available = availableSubjects.find(
-    (item) =>
-      normalizeSubject(item) === normalizeSubject(cleanName)
-  );
-
-  if (!available) {
-    setError(
-      `${cleanName} is no longer available. Refresh your subject list.`
+    const available = availableSubjects.find(
+      (item) => normalizeSubject(item) === normalizeSubject(cleanName)
     );
-    return;
-  }
 
-  if (
-    subjects.some(
-      (item) =>
-        normalizeSubject(item.subject) ===
-        normalizeSubject(available)
-    )
-  ) {
-    setError(`${available} has already been selected.`);
-    return;
-  }
+    if (!available) {
+      setError(`${cleanName} is no longer available. Refresh your subject list.`);
+      return;
+    }
 
-  if (subjects.length >= 10) {
-    setError("You can select a maximum of 10 subjects.");
-    return;
-  }
+    if (
+      subjects.some(
+        (item) =>
+          normalizeSubject(item.subject) === normalizeSubject(available)
+      )
+    ) {
+      setError(`${available} has already been selected.`);
+      return;
+    }
 
-  setSubjects((current) => [
-    ...current,
-    makeSubject(available),
-  ]);
+    if (subjects.length >= 10) {
+      setError("You can select a maximum of 10 subjects.");
+      return;
+    }
 
-  setError("");
-};
+    setSubjects((current) => [...current, makeSubject(available)]);
+    setSubjectSearch("");
+    setError("");
+  };
+
   const removeSubject = (name) => {
     setSubjects((current) =>
       current.filter((item) => item.subject !== name)
@@ -237,7 +288,6 @@ useEffect(() => {
 
     if (!subjects.length) {
       setError("Select at least one subject.");
-      setActiveSection("subjects");
       return;
     }
 
@@ -254,6 +304,13 @@ useEffect(() => {
 
     if (totalQuestions > 100) {
       setError("Your total question allocation cannot exceed 100.");
+      return;
+    }
+
+    const score = Number(targetScore);
+
+    if (!Number.isInteger(score) || score < 1 || score > 100) {
+      setError("Your target score must be between 1 and 100.");
       return;
     }
 
@@ -293,13 +350,14 @@ useEffect(() => {
         durationMinutes: duration,
         duration_minutes: duration,
 
-        targetScore: Number(targetScore),
-        target_score: Number(targetScore),
+        targetScore: score,
+        target_score: score,
 
-        difficulty:
-          allocations.every((item) => item.difficulty === allocations[0].difficulty)
-            ? allocations[0].difficulty
-            : "mixed",
+        difficulty: allocations.every(
+          (item) => item.difficulty === allocations[0].difficulty
+        )
+          ? allocations[0].difficulty
+          : "mixed",
 
         mode: "examination",
         isExamMode: true,
@@ -310,112 +368,51 @@ useEffect(() => {
     });
   };
 
-  const environmentOptions = [
-    {
-      key: "shuffleQuestions",
-      title: "Shuffle questions",
-      description: "Show questions in a different order.",
-      icon: Shuffle,
-    },
-    {
-      key: "shuffleOptions",
-      title: "Shuffle answer options",
-      description: "Mix the order of multiple-choice answers.",
-      icon: ListChecks,
-    },
-    {
-      key: "allowQuestionNavigation",
-      title: "Free question navigation",
-      description: "Move between questions whenever you want.",
-      icon: ArrowRight,
-    },
-    {
-      key: "allowReview",
-      title: "Review before submission",
-      description: "Return to questions before finishing.",
-      icon: Eye,
-    },
-    {
-      key: "showTimer",
-      title: "Display examination timer",
-      description: "Keep the remaining time visible.",
-      icon: Clock3,
-    },
-    {
-      key: "showProgress",
-      title: "Display progress",
-      description: "See how many questions you have answered.",
-      icon: Target,
-    },
-    {
-      key: "explanationsAfterSubmission",
-      title: "Show explanations after submission",
-      description: "Learn from your answers after the exam.",
-      icon: Brain,
-    },
-  ];
+  const today = new Date().toISOString().split("T")[0];
 
   return (
     <main className="my-exam-setup">
       <div className="my-exam-setup__container">
-
         <button
           type="button"
           className="my-exam-setup__back"
           onClick={() => navigate("/premium")}
         >
           <ArrowLeft size={17} />
-          Back to My Exam
+          <span>Back to My Exam</span>
         </button>
 
         <header className="my-exam-setup__header">
           <div className="my-exam-setup__eyebrow">
-            <Sparkles size={15} />
-            YOUR EXAM. YOUR RULES.
+            <GraduationCap size={16} />
+            MY EXAM
+            <span className="my-exam-setup__premium-label">PREMIUM</span>
           </div>
 
-          <h1>Create your <span>exam experience.</span></h1>
+          <h1>Create your examination.</h1>
 
           <p>
-            Build an examination that matches your goals.
-            Choose your subjects, set your own targets and
-            personalise the way you want to take your exam.
+            Set your goal, choose your subjects and build an examination
+            around the way you want to prepare.
           </p>
-
-          <div className="my-exam-setup__hero-stats">
-            <div>
-              <GraduationCap size={19} />
-              <span>Personalised learning</span>
-            </div>
-            <div>
-              <Target size={19} />
-              <span>Your own targets</span>
-            </div>
-            <div>
-              <Trophy size={19} />
-              <span>Progress towards success</span>
-            </div>
-          </div>
         </header>
 
         <form onSubmit={handleSubmit}>
-
           <div className="my-exam-setup__workspace">
-
             <div className="my-exam-setup__main">
-
+              {/* EXAM DETAILS */}
               <section
                 className="my-exam-setup__panel"
                 id="exam-details"
               >
                 <div className="my-exam-setup__section-heading">
-                  <div className="my-exam-setup__section-icon">
-                    <FileText size={21} />
-                  </div>
+                  <div className="my-exam-setup__step">01</div>
                   <div>
-                    <span>STEP 01</span>
-                    <h2>Give your exam an identity</h2>
-                    <p>Set a name and define your examination goal.</p>
+                    <span className="my-exam-setup__section-label">
+                      FIRST THINGS FIRST
+                    </span>
+                    <h2>Name your examination</h2>
+                    <p>Give this exam a name and set your target.</p>
                   </div>
                 </div>
 
@@ -434,12 +431,14 @@ useEffect(() => {
                 <div className="my-exam-setup__two-columns">
                   <div className="my-exam-setup__field">
                     <label htmlFor="exam-date">
-                      <CalendarDays size={16} />
-                      Actual exam date (optional)
+                      <CalendarDays size={15} />
+                      Exam date
+                      <span className="my-exam-setup__optional">Optional</span>
                     </label>
                     <input
                       id="exam-date"
                       type="date"
+                      min={today}
                       value={examDate}
                       onChange={(e) => setExamDate(e.target.value)}
                     />
@@ -447,8 +446,8 @@ useEffect(() => {
 
                   <div className="my-exam-setup__field">
                     <label htmlFor="target-score">
-                      <Target size={16} />
-                      My target score
+                      <Target size={15} />
+                      Target score
                     </label>
                     <div className="my-exam-setup__input-suffix">
                       <input
@@ -465,214 +464,248 @@ useEffect(() => {
                 </div>
               </section>
 
+              {/* SUBJECTS */}
               <section
                 className="my-exam-setup__panel"
                 id="exam-subjects"
               >
                 <div className="my-exam-setup__section-heading">
-                  <div className="my-exam-setup__section-icon">
-                    <BookOpen size={21} />
-                  </div>
+                  <div className="my-exam-setup__step">02</div>
                   <div>
-                    <span>STEP 02</span>
+                    <span className="my-exam-setup__section-label">
+                      BUILD YOUR EXAM
+                    </span>
                     <h2>Choose your subjects</h2>
                     <p>
-                      Select as many subjects as you need.
-                      You can customise each one separately.
+                      Select up to 10 subjects. You can set the question
+                      allocation for each one.
                     </p>
                   </div>
+                  <span className="my-exam-setup__count">
+                    {subjects.length}/10
+                  </span>
                 </div>
 
-               <div className="my-exam-setup__subject-library">
-  {subjectsLoading ? (
-    <p className="my-exam-setup__loading">
-      Loading subjects from the question bank...
-    </p>
-  ) : subjectsError ? (
-    <div className="my-exam-setup__error" role="alert">
-      {subjectsError}
+                <div className="my-exam-setup__subject-toolbar">
+                  <div className="my-exam-setup__search">
+                    <Search size={17} />
+                    <input
+                      value={subjectSearch}
+                      onChange={(e) => setSubjectSearch(e.target.value)}
+                      placeholder="Find a subject..."
+                      aria-label="Search subjects"
+                    />
+                    {subjectSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setSubjectSearch("")}
+                        aria-label="Clear subject search"
+                      >
+                        <X size={15} />
+                      </button>
+                    )}
+                  </div>
+                  <span className="my-exam-setup__subject-availability">
+                    {subjectsLoading
+                      ? "Loading subjects..."
+                      : `${filteredSubjects.length} available`}
+                  </span>
+                </div>
 
-      <button
-        type="button"
-        onClick={loadSubjects}
-      >
-        Try again
-      </button>
-    </div>
-  ) : availableSubjects.length === 0 ? (
-    <p>
-      No active subjects are currently available in the question bank.
-    </p>
-  ) : (
-    availableSubjects
-      .filter(
-        (name) =>
-          !subjects.some(
-            (selected) =>
-              normalizeSubject(selected.subject) ===
-              normalizeSubject(name)
-          )
-      )
-      .map((name) => {
-        const index = availableSubjects.indexOf(name);
-        const style =
-          SUBJECT_STYLES[index % SUBJECT_STYLES.length];
+                {subjectsLoading ? (
+                  <div className="my-exam-setup__empty-state">
+                    <span className="my-exam-setup__loader" />
+                    Loading subjects from the question bank...
+                  </div>
+                ) : subjectsError ? (
+                  <div className="my-exam-setup__error" role="alert">
+                    <span>{subjectsError}</span>
+                    <button type="button" onClick={loadSubjects}>
+                      Try again
+                    </button>
+                  </div>
+                ) : filteredSubjects.length === 0 ? (
+                  <div className="my-exam-setup__empty-state">
+                    {availableSubjects.length === 0
+                      ? "No active subjects are currently available."
+                      : "No matching subjects found."}
+                  </div>
+                ) : (
+                  <div className="my-exam-setup__subject-library">
+                    {filteredSubjects.map((name) => {
+                      const index = availableSubjects.indexOf(name);
+                      const style =
+                        SUBJECT_STYLES[index % SUBJECT_STYLES.length];
 
-        return (
-          <button
-            type="button"
-            key={name}
-            className={`my-exam-setup__subject-option ${style.color}`}
-            onClick={() => addSubject(name)}
-          >
-            <span className="my-exam-setup__subject-symbol">
-              {style.icon}
-            </span>
+                      return (
+                        <button
+                          type="button"
+                          key={name}
+                          className={`my-exam-setup__subject-option ${style.color}`}
+                          onClick={() => addSubject(name)}
+                          disabled={subjects.length >= 10}
+                        >
+                          <span className="my-exam-setup__subject-symbol">
+                            {style.icon}
+                          </span>
+                          <span className="my-exam-setup__subject-name">
+                            {name}
+                          </span>
+                          <Plus size={16} />
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
 
-            <span>{name}</span>
-
-            <Plus size={16} />
-          </button>
-        );
-      })
-  )}
-</div>
-
-                
                 {subjects.length > 0 && (
                   <div className="my-exam-setup__selected">
                     <div className="my-exam-setup__selected-heading">
-                      <strong>Your selected subjects</strong>
+                      <div>
+                        <h3>Selected subjects</h3>
+                        <p>Set how each subject should appear in your exam.</p>
+                      </div>
                       <span>{subjects.length} selected</span>
                     </div>
 
-                    {subjects.map((item, index) => (
-                      <div
-                        className="my-exam-setup__allocation"
-                        key={item.subject}
-                      >
-                        <div className="my-exam-setup__allocation-top">
-                          <div className="my-exam-setup__allocation-name">
-                            <span>{String(index + 1).padStart(2, "0")}</span>
-                            <strong>{item.subject}</strong>
-                          </div>
+                    <div className="my-exam-setup__allocations">
+                      {subjects.map((item, index) => (
+                        <article
+                          className="my-exam-setup__allocation"
+                          key={item.subject}
+                        >
+                          <div className="my-exam-setup__allocation-top">
+                            <div className="my-exam-setup__allocation-name">
+                              <span className="my-exam-setup__allocation-index">
+                                {String(index + 1).padStart(2, "0")}
+                              </span>
+                              <strong>{item.subject}</strong>
+                            </div>
 
-                          <button
-                            type="button"
-                            className="my-exam-setup__remove"
-                            onClick={() => removeSubject(item.subject)}
-                            aria-label={`Remove ${item.subject}`}
-                          >
-                            <Trash2 size={16} />
-                          </button>
-                        </div>
-
-                        <div className="my-exam-setup__allocation-fields">
-                          <div className="my-exam-setup__field">
-                            <label>
-                              Number of questions
-                            </label>
-                            <input
-                              type="number"
-                              min="1"
-                              max="100"
-                              value={item.question_count}
-                              onChange={(e) =>
-                                updateSubject(
-                                  item.subject,
-                                  "question_count",
-                                  e.target.value
-                                )
-                              }
-                            />
-                          </div>
-
-                          <div className="my-exam-setup__field">
-                            <label>Difficulty</label>
-                            <select
-                              value={item.difficulty}
-                              onChange={(e) =>
-                                updateSubject(
-                                  item.subject,
-                                  "difficulty",
-                                  e.target.value
-                                )
-                              }
+                            <button
+                              type="button"
+                              className="my-exam-setup__remove"
+                              onClick={() => removeSubject(item.subject)}
+                              aria-label={`Remove ${item.subject}`}
                             >
-                              <option value="mixed">Mixed difficulty</option>
-                              <option value="easy">Easy</option>
-                              <option value="medium">Medium</option>
-                              <option value="hard">Hard</option>
-                            </select>
+                              <Trash2 size={16} />
+                            </button>
                           </div>
-                        </div>
 
-                        <div className="my-exam-setup__field">
-                          <label>Topics (optional)</label>
-                          <input
-                            value={item.topics}
-                            onChange={(e) =>
-                              updateSubject(
-                                item.subject,
-                                "topics",
-                                e.target.value
-                              )
-                            }
-                            placeholder="e.g. Algebra, Geometry, Statistics"
-                          />
-                          <small>
-                            Separate multiple topics with commas.
-                            Leave blank to cover the available subject topics.
-                          </small>
-                        </div>
-                      </div>
-                    ))}
+                          <div className="my-exam-setup__allocation-fields">
+                            <div className="my-exam-setup__field">
+                              <label>Questions</label>
+                              <input
+                                type="number"
+                                min="1"
+                                max="100"
+                                value={item.question_count}
+                                onChange={(e) =>
+                                  updateSubject(
+                                    item.subject,
+                                    "question_count",
+                                    e.target.value
+                                  )
+                                }
+                              />
+                            </div>
+
+                            <div className="my-exam-setup__field">
+                              <label>Difficulty</label>
+                              <select
+                                value={item.difficulty}
+                                onChange={(e) =>
+                                  updateSubject(
+                                    item.subject,
+                                    "difficulty",
+                                    e.target.value
+                                  )
+                                }
+                              >
+                                <option value="mixed">Mixed difficulty</option>
+                                <option value="easy">Easy</option>
+                                <option value="medium">Medium</option>
+                                <option value="hard">Hard</option>
+                              </select>
+                            </div>
+                          </div>
+
+                          <div className="my-exam-setup__field">
+                            <label>Focus topics <span>Optional</span></label>
+                            <input
+                              value={item.topics}
+                              onChange={(e) =>
+                                updateSubject(
+                                  item.subject,
+                                  "topics",
+                                  e.target.value
+                                )
+                              }
+                              placeholder="e.g. Algebra, Geometry, Statistics"
+                            />
+                            <small>
+                              Separate topics with commas. Leave blank to
+                              include all available topics.
+                            </small>
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+
+                    <div className="my-exam-setup__allocation-total">
+                      <span>Total allocated questions</span>
+                      <strong className={totalQuestions > 100 ? "is-over" : ""}>
+                        {totalQuestions} / 100
+                      </strong>
+                    </div>
                   </div>
                 )}
               </section>
 
+              {/* DURATION */}
               <section className="my-exam-setup__panel">
                 <div className="my-exam-setup__section-heading">
-                  <div className="my-exam-setup__section-icon">
-                    <Clock3 size={21} />
-                  </div>
+                  <div className="my-exam-setup__step">03</div>
                   <div>
-                    <span>STEP 03</span>
-                    <h2>Set your examination time</h2>
-                    <p>Choose how much time you want for this exam.</p>
+                    <span className="my-exam-setup__section-label">
+                      PLAN YOUR TIME
+                    </span>
+                    <h2>Set your examination duration</h2>
+                    <p>Choose the time available to complete your exam.</p>
                   </div>
                 </div>
 
-                <div className="my-exam-setup__field">
-                  <label htmlFor="duration">Examination duration</label>
-                  <select
-                    id="duration"
-                    value={durationMinutes}
-                    onChange={(e) => setDurationMinutes(e.target.value)}
-                  >
-                    <option value="15">15 minutes</option>
-                    <option value="30">30 minutes</option>
-                    <option value="45">45 minutes</option>
-                    <option value="60">1 hour</option>
-                    <option value="90">1 hour 30 minutes</option>
-                    <option value="120">2 hours</option>
-                    <option value="150">2 hours 30 minutes</option>
-                    <option value="180">3 hours</option>
-                  </select>
+                <div className="my-exam-setup__duration-grid">
+                  {durationOptions.map((option) => (
+                    <button
+                      type="button"
+                      key={option.value}
+                      className={`my-exam-setup__duration-option ${
+                        durationMinutes === option.value ? "is-active" : ""
+                      }`}
+                      onClick={() => setDurationMinutes(option.value)}
+                    >
+                      {durationMinutes === option.value && (
+                        <Check size={14} />
+                      )}
+                      {option.label}
+                    </button>
+                  ))}
                 </div>
               </section>
 
+              {/* ENVIRONMENT */}
               <section className="my-exam-setup__panel">
                 <div className="my-exam-setup__section-heading">
-                  <div className="my-exam-setup__section-icon">
-                    <Settings2 size={21} />
-                  </div>
+                  <div className="my-exam-setup__step">04</div>
                   <div>
-                    <span>STEP 04</span>
-                    <h2>Make the exam yours</h2>
+                    <span className="my-exam-setup__section-label">
+                      YOUR PREFERENCES
+                    </span>
+                    <h2>Customise your exam</h2>
                     <p>
-                      Choose how you want your examination
-                      environment to behave.
+                      Choose which tools and features are available during
+                      your examination.
                     </p>
                   </div>
                 </div>
@@ -688,7 +721,7 @@ useEffect(() => {
                         key={option.key}
                       >
                         <div className="my-exam-setup__environment-icon">
-                          <Icon size={19} />
+                          <Icon size={18} />
                         </div>
 
                         <div className="my-exam-setup__environment-copy">
@@ -720,98 +753,110 @@ useEffect(() => {
                 </div>
               )}
 
-              <button
-                className="my-exam-setup__start"
-                type="submit"
-              >
-                <Sparkles size={19} />
-                Create my examination
+              <button className="my-exam-setup__start" type="submit">
+                <span>Create my examination</span>
                 <ArrowRight size={19} />
               </button>
+              <p className="my-exam-setup__submit-note">
+                You can review your exam configuration before starting.
+              </p>
             </div>
 
+            {/* EXAM SUMMARY */}
             <aside className="my-exam-setup__sidebar">
               <div className="my-exam-setup__summary">
                 <div className="my-exam-setup__summary-top">
-                  <span>YOUR EXAM PLAN</span>
-                  <Target size={20} />
+                  <span>EXAM SUMMARY</span>
+                  <Target size={18} />
                 </div>
 
-                <h3>Ready when you are.</h3>
-                <p>
-                  Your personal examination plan updates
-                  as you make your selections.
+                <h3>Your plan, at a glance.</h3>
+                <p className="my-exam-setup__summary-description">
+                  Your examination updates as you make changes.
                 </p>
 
-                <div className="my-exam-setup__summary-stat">
-                  <span>Total questions</span>
-                  <strong>{totalQuestions}<small> / 100</small></strong>
+                <div className="my-exam-setup__summary-total">
+                  <div>
+                    <span>Questions allocated</span>
+                    <strong>
+                      {totalQuestions}
+                      <small> / 100</small>
+                    </strong>
+                  </div>
+                  <div className="my-exam-setup__summary-progress">
+                    <span
+                      style={{
+                        width: `${Math.min(totalQuestions, 100)}%`,
+                      }}
+                    />
+                  </div>
+                  <small>
+                    {remainingQuestions} question
+                    {remainingQuestions === 1 ? "" : "s"} remaining
+                  </small>
                 </div>
 
-                <div className="my-exam-setup__progress">
-                  <span
-                    style={{
-                      width: `${Math.min(totalQuestions, 100)}%`,
-                    }}
-                  />
-                </div>
-
-                <div className="my-exam-setup__summary-stat">
-                  <span>Selected subjects</span>
-                  <strong>{subjects.length}</strong>
-                </div>
-
-                <div className="my-exam-setup__summary-stat">
-                  <span>Duration</span>
-                  <strong>{durationMinutes} min</strong>
-                </div>
-
-                <div className="my-exam-setup__summary-stat">
-                  <span>Target score</span>
-                  <strong>{targetScore || 0}%</strong>
+                <div className="my-exam-setup__summary-stats">
+                  <div>
+                    <BookOpen size={16} />
+                    <span>Subjects</span>
+                    <strong>{subjects.length}</strong>
+                  </div>
+                  <div>
+                    <Clock3 size={16} />
+                    <span>Duration</span>
+                    <strong>{durationMinutes} min</strong>
+                  </div>
+                  <div>
+                    <Trophy size={16} />
+                    <span>Target</span>
+                    <strong>{targetScore || 0}%</strong>
+                  </div>
                 </div>
 
                 <div className="my-exam-setup__summary-divider" />
 
                 <div className="my-exam-setup__summary-subjects">
-                  <strong>Question allocation</strong>
+                  <h4>Question allocation</h4>
 
                   {subjects.length === 0 ? (
-                    <p>Your chosen subjects will appear here.</p>
+                    <p>Your selected subjects will appear here.</p>
                   ) : (
                     subjects.map((item) => (
                       <div key={item.subject}>
                         <span>{item.subject}</span>
-                        <strong>{item.question_count}</strong>
+                        <strong>{item.question_count || 0}</strong>
                       </div>
                     ))
                   )}
                 </div>
 
-                <div className="my-exam-setup__summary-note">
-                  <Check size={17} />
-                  <span>
-                    Your exam configuration is prepared
-                    specifically for your study goals.
-                  </span>
+                <div className="my-exam-setup__summary-foot">
+                  <Check size={16} />
+                  <span>Your choices are applied when you create the exam.</span>
                 </div>
               </div>
 
               <div className="my-exam-setup__tip">
-                <Sparkles size={20} />
-                <strong>A little advice</strong>
-                <p>
-                  Choose a realistic target and give each
-                  subject enough time. Consistency is more
-                  powerful than rushing.
-                </p>
+                <div className="my-exam-setup__tip-icon">
+                  <Sparkles size={17} />
+                </div>
+                <div>
+                  <strong>A useful reminder</strong>
+                  <p>
+                    Set a realistic target and allow enough time for every
+                    subject. A well-planned exam helps you focus.
+                  </p>
+                </div>
               </div>
             </aside>
           </div>
         </form>
 
         <footer className="my-exam-setup__footer">
-          OVERMATHS PREMIUM · YOUR JOURNEY. YOUR PROGRESS.
+          <span>OVERMATHS</span>
+          <i />
+          YOUR LEARNING JOURNEY
         </footer>
       </div>
     </main>
