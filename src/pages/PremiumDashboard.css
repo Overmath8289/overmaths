@@ -130,3 +130,36 @@
   .pd-tile-icon { width: 41px; height: 41px; flex-basis: 41px; }
   .pd-tile-copy small { font-size: 10px; }
 }
+
+
+/* =====================================================
+   COMMAND CENTER — FULL AVAILABLE WIDTH
+===================================================== */
+
+.premium-dashboard-content {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  margin-left: 0;
+  margin-right: 0;
+}
+
+.pd-welcome {
+  width: 100%;
+  min-width: 0;
+}
+
+.pd-tile-grid {
+  width: 100%;
+}
+
+.pd-goal-strip {
+  width: 100%;
+}
+
+@media (max-width: 700px) {
+  .premium-dashboard-content {
+    width: 100%;
+    max-width: 100%;
+  }
+}

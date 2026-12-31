@@ -493,3 +493,70 @@
     transform: none;
   }
 }
+
+
+
+/* =====================================================
+   DESKTOP WIDTH AND STICKY HEADER REFINEMENT
+   Keeps the sidebar and navigation unchanged.
+===================================================== */
+
+@media (min-width: 721px) {
+  .premium-workspace {
+    width: 100%;
+    min-width: 0;
+    overflow-x: clip;
+  }
+
+  .premium-workspace-main {
+    flex: 0 0 calc(100% - 270px);
+    width: calc(100% - 270px);
+    max-width: none;
+    min-width: 0;
+    margin-left: 270px;
+    box-sizing: border-box;
+  }
+
+  .premium-workspace-content {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+
+  .premium-topbar {
+    width: 100%;
+    box-sizing: border-box;
+    background: #080b18;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+@media (min-width: 721px) and (max-width: 900px) {
+  .premium-workspace-main {
+    flex-basis: calc(100% - 250px);
+    width: calc(100% - 250px);
+    margin-left: 250px;
+  }
+}
+
+/* Keep the existing mobile layout intact */
+@media (max-width: 720px) {
+  .premium-workspace-main {
+    width: 100%;
+    max-width: 100%;
+    margin-left: 0;
+  }
+
+  .premium-workspace-content {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .premium-topbar {
+    background: #080b18;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
