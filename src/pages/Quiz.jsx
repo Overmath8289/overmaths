@@ -125,77 +125,101 @@ export default function Quiz() {
     sessionTimerRef.current = null;
   }, []);
 
-  const fetchQuestions = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    setSubmitted(false);
-    setAnswers({});
-    setMarkedForReview([]);
-    setCurrentIndex(0);
-    setSessionSeconds(0);
-    setSaveMessage("");
-    savedRef.current = false;
+ const fetchQuestions = useCallback(async () => {
+  setLoading(true);
+  setError("");
+  setSubmitted(false);
+  setAnswers({});
+  setMarkedForReview([]);
+  setCurrentIndex(0);
+  setSessionSeconds(0);
+  setSaveMessage("");
+  setUserId(null);
+  savedRef.current = false;
 
-    try {
-      const params = new URLSearchParams();
-      if (courseId) params.set("course_id", String(courseId));
-      else if (subject) params.set("subject", subject);
+  try {
+    // Get the authenticated Supabase session.
+    const {
+      data: { session },
+      error: sessionError,
+    } = await supabase.auth.getSession();
 
-      if (topic && topic.toLowerCase() !== "mixed") {
-        params.set("topic", topic);
-      }
-
-      params.set("limit", String(Number(questionCount) || 10));
-
-      const response = await fetch(
-        `${API_URL}/api/questions?${params.toString()}`
-      );
-
-      if (!response.ok) {
-        throw new Error("We couldn't load the questions. Please try again.");
-      }
-
-      const data = await response.json();
-      const list = Array.isArray(data)
-        ? data
-        : data.questions || data.data || [];
-
-      if (!list.length) {
-        throw new Error(
-          "No questions were found for this selection. Try another topic or subject."
-        );
-      }
-
-      setQuestions(shuffle(list));
-      setTimeLeft(Number(timePerQuestion) || 30);
-    } catch (err) {
-      setError(err.message || "Something went wrong while loading questions.");
-    } finally {
-      setLoading(false);
+    if (sessionError || !session?.access_token || !session?.user?.id) {
+      throw new Error("Please sign in to access your quiz.");
     }
-  }, [courseId, subject, topic, questionCount, timePerQuestion]);
 
-  useEffect(() => {
-    fetchQuestions();
-  }, [fetchQuestions]);
+    // Get the public.users ID, not the Supabase Auth UUID.
+    const { data: profile, error: profileError } = await supabase
+      .from("users")
+      .select("id")
+      .eq("auth_user_id", session.user.id)
+      .single();
 
-  useEffect(() => {
-    let active = true;
+    if (profileError || !profile?.id) {
+      throw new Error(
+        "Your student profile could not be found. Please complete your profile and try again."
+      );
+    }
 
-    const loadUser = async () => {
-      try {
-        const { data } = await supabase.auth.getUser();
-        if (active) setUserId(data?.user?.id || null);
-      } catch {
-        if (active) setUserId(null);
+    setUserId(profile.id);
+
+    // Build question request.
+    const params = new URLSearchParams();
+
+    if (courseId) {
+      params.set("course_id", String(courseId));
+    } else if (subject) {
+      params.set("subject", subject);
+    }
+
+    if (topic && topic.toLowerCase() !== "mixed") {
+      params.set("topic", topic);
+    }
+
+    params.set("limit", String(Number(questionCount) || 10));
+
+    // Send authentication token to the backend.
+    const response = await fetch(
+      `${API_URL}/api/questions?${params.toString()}`,
+      {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${session.access_token}`,
+        },
       }
-    };
+    );
 
-    loadUser();
-    return () => {
-      active = false;
-    };
-  }, []);
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        data?.error || "We couldn't load your questions. Please try again."
+      );
+    }
+
+    const list = Array.isArray(data)
+      ? data
+      : data.questions || data.data || [];
+
+    if (!list.length) {
+      throw new Error(
+        "No questions were found for this selection. Try another topic or subject."
+      );
+    }
+
+    setQuestions(shuffle(list));
+    setTimeLeft(Number(timePerQuestion) || 30);
+
+  } catch (err) {
+    setError(
+      err.message || "Something went wrong while loading questions."
+    );
+  } finally {
+    setLoading(false);
+  }
+}, [courseId, subject, topic, questionCount, timePerQuestion]);
+
+  
 
   useEffect(() => {
     if (loading || submitted || !questions.length) return undefined;

@@ -1,6 +1,7 @@
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Navigate } from 'react-router-dom'
+import { LoaderCircle, ShieldAlert } from 'lucide-react'
 import { supabase } from '../supabaseClient'
 import { hasPremiumAccess } from '../services/subscriptionApi'
 import './PremiumRoute.css'
@@ -12,11 +13,51 @@ function PremiumRoute({ children }) {
   const [accessError, setAccessError] = useState('')
   const [attempt, setAttempt] = useState(0)
 
+  const checkPremiumAccess = useCallback(async () => {
+    setChecking(true)
+    setAllowed(false)
+    setAccessError('')
+
+    try {
+      const {
+        data: { session },
+        error: sessionError,
+      } = await supabase.auth.getSession()
+
+      if (sessionError) throw sessionError
+
+      if (!session?.user) {
+        setAuthenticated(false)
+        setChecking(false)
+        return
+      }
+
+      setAuthenticated(true)
+
+      const result = await hasPremiumAccess()
+
+      if (result?.error) {
+        throw new Error(result.error)
+      }
+
+      setAllowed(result?.isPremium === true)
+    } catch (error) {
+      console.error('Premium route verification error:', error)
+      setAllowed(false)
+      setAccessError(
+        error?.message || 'We could not verify your Premium access.'
+      )
+    } finally {
+      setChecking(false)
+    }
+  }, [])
+
   useEffect(() => {
     let mounted = true
 
-    async function checkPremiumAccess() {
+    async function verify() {
       setChecking(true)
+      setAllowed(false)
       setAccessError('')
 
       try {
@@ -41,28 +82,26 @@ function PremiumRoute({ children }) {
 
         if (!mounted) return
 
-        if (result.error) {
-          setAccessError(result.error)
-          setChecking(false)
-          return
+        if (result?.error) {
+          throw new Error(result.error)
         }
 
-        setAllowed(result.isPremium)
-        setChecking(false)
+        setAllowed(result?.isPremium === true)
       } catch (error) {
         console.error('Premium route verification error:', error)
 
         if (mounted) {
+          setAllowed(false)
           setAccessError(
-            error?.message ||
-              'We could not verify your Premium access.'
+            error?.message || 'We could not verify your Premium access.'
           )
-          setChecking(false)
         }
+      } finally {
+        if (mounted) setChecking(false)
       }
     }
 
-    checkPremiumAccess()
+    verify()
 
     return () => {
       mounted = false
@@ -73,7 +112,7 @@ function PremiumRoute({ children }) {
     return (
       <div className="premium-route-loading">
         <div className="premium-route-loader">
-          <div className="premium-loader-orb" />
+          <LoaderCircle className="premium-route-spinner" size={32} />
           <p>Verifying Premium access...</p>
         </div>
       </div>
@@ -86,45 +125,17 @@ function PremiumRoute({ children }) {
 
   if (accessError) {
     return (
-      <div
-        style={{
-          minHeight: '100vh',
-          display: 'grid',
-          placeItems: 'center',
-          padding: 24,
-          background: '#080d1b',
-          color: '#fff',
-          fontFamily: 'Inter, sans-serif',
-        }}
-      >
-        <div
-          style={{
-            width: '100%',
-            maxWidth: 440,
-            padding: 32,
-            borderRadius: 20,
-            background: '#121a2d',
-            textAlign: 'center',
-          }}
-        >
+      <div className="premium-route-error">
+        <div className="premium-route-error-card">
+          <ShieldAlert size={34} />
           <h2>Premium access couldn't be verified</h2>
-          <p style={{ color: '#b4bfd2', lineHeight: 1.7 }}>
-            We haven't changed your subscription. Please try
-            verifying again.
+          <p>
+            We haven't changed your subscription. Please try verifying
+            again.
           </p>
-
           <button
             type="button"
-            onClick={() => setAttempt((value) => value + 1)}
-            style={{
-              border: 0,
-              borderRadius: 10,
-              padding: '13px 24px',
-              background: '#8054ed',
-              color: '#fff',
-              fontWeight: 700,
-              cursor: 'pointer',
-            }}
+            onClick={() => setAttempt(value => value + 1)}
           >
             Retry verification
           </button>

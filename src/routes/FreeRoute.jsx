@@ -1,98 +1,49 @@
-
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Navigate, Outlet } from 'react-router-dom'
+import { LoaderCircle, ShieldAlert } from 'lucide-react'
 import { hasPremiumAccess } from '../services/subscriptionApi'
 
 function FreeRoute() {
-  const [checking, setChecking] = useState(true)
+  const [loading, setLoading] = useState(true)
   const [isPremium, setIsPremium] = useState(false)
-  const [accessError, setAccessError] = useState('')
-  const [attempt, setAttempt] = useState(0)
+  const [error, setError] = useState('')
+
+  const checkAccess = useCallback(async () => {
+    setLoading(true)
+    setError('')
+
+    const result = await hasPremiumAccess()
+
+    if (result?.error) {
+      setError(result.error)
+      setLoading(false)
+      return
+    }
+
+    setIsPremium(result?.isPremium === true)
+    setLoading(false)
+  }, [])
 
   useEffect(() => {
-    let mounted = true
-
-    async function checkAccess() {
-      setChecking(true)
-      setAccessError('')
-
-      const result = await hasPremiumAccess()
-
-      if (!mounted) return
-
-      if (result.error) {
-        setAccessError(result.error)
-        setChecking(false)
-        return
-      }
-
-      setIsPremium(result.isPremium)
-      setChecking(false)
-    }
-
     checkAccess()
+  }, [checkAccess])
 
-    return () => {
-      mounted = false
-    }
-  }, [attempt])
-
-  if (checking) {
+  if (loading) {
     return (
-      <div className="dashboard-page dashboard-loading">
-        <div className="dashboard-loader">
-          <div className="loader-orb" />
-          <p>Checking your account...</p>
-        </div>
+      <div className="route-loading">
+        <LoaderCircle className="route-loading-icon" size={30} />
+        <p>Verifying your account access...</p>
       </div>
     )
   }
 
-  if (accessError) {
+  if (error) {
     return (
-      <div
-        style={{
-          minHeight: '100vh',
-          display: 'grid',
-          placeItems: 'center',
-          padding: 24,
-          background: '#f4f6fb',
-          fontFamily: 'Inter, sans-serif',
-        }}
-      >
-        <div
-          style={{
-            width: '100%',
-            maxWidth: 440,
-            padding: 32,
-            borderRadius: 20,
-            background: '#fff',
-            textAlign: 'center',
-            boxShadow: '0 12px 40px rgba(20,30,60,0.08)',
-          }}
-        >
-          <h2>We couldn't verify your subscription</h2>
-          <p style={{ color: '#68738a', lineHeight: 1.7 }}>
-            Your account access has not been changed. Please check
-            your connection and try again.
-          </p>
-
-          <button
-            type="button"
-            onClick={() => setAttempt((value) => value + 1)}
-            style={{
-              border: 0,
-              borderRadius: 10,
-              padding: '13px 24px',
-              background: '#6938df',
-              color: '#fff',
-              fontWeight: 700,
-              cursor: 'pointer',
-            }}
-          >
-            Retry verification
-          </button>
-        </div>
+      <div className="route-error">
+        <ShieldAlert size={32} />
+        <h2>Unable to verify access</h2>
+        <p>{error}</p>
+        <button onClick={checkAccess}>Try again</button>
       </div>
     )
   }

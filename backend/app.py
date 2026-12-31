@@ -321,7 +321,7 @@ def get_user_subscription(user_id):
 
             "user_id": f"eq.{user_id}",
 
-            "order": "created_at.desc",
+            "order": "created_at.desc,id.desc",
 
             "limit": 100,
         }
@@ -391,22 +391,17 @@ def parse_datetime(value):
 # PREMIUM CHECK
 # ============================================================
 
+
+
 def is_valid_premium_subscription(subscription):
     """
-    Determine whether ONE subscription grants premium access.
+    Grant Premium only to an active, unexpired subscription.
     """
 
     if not subscription:
-
         return False
 
-    # --------------------------------------------------------
-    # PLAN
-    # --------------------------------------------------------
-
-    plan = str(
-        subscription.get("plan") or ""
-    ).strip().lower()
+    plan = str(subscription.get("plan") or "").strip().lower()
 
     premium_plans = {
         "premium",
@@ -418,86 +413,40 @@ def is_valid_premium_subscription(subscription):
     }
 
     if plan not in premium_plans:
-
-        print(
-            "SUBSCRIPTION NOT PREMIUM PLAN:",
-            plan
-        )
-
         return False
 
-    # --------------------------------------------------------
-    # STATUS
-    # --------------------------------------------------------
+    status = str(subscription.get("status") or "").strip().lower()
 
-    status = str(
-        subscription.get("status") or ""
-    ).strip().lower()
-
-    # If status exists, it must be active.
-    if status and status != "active":
-
-        print(
-            "SUBSCRIPTION NOT ACTIVE:",
-            status
-        )
-
+    if status != "active":
         return False
-
-    # --------------------------------------------------------
-    # CURRENT TIME
-    # --------------------------------------------------------
 
     now = datetime.now(timezone.utc)
 
-    # --------------------------------------------------------
-    # START DATE
-    # --------------------------------------------------------
+    # An expiry date is mandatory.
+    expires_at = subscription.get("expires_at")
 
+    if not expires_at:
+        return False
+
+    expiry = parse_datetime(expires_at)
+
+    if not expiry or expiry <= now:
+        return False
+
+    # If a start date exists, it must be valid and not in the future.
     started_at = subscription.get("started_at")
 
     if started_at:
-
         start = parse_datetime(started_at)
 
-        if start and start > now:
-
-            print(
-                "SUBSCRIPTION HAS NOT STARTED:",
-                started_at
-            )
-
+        if not start or start > now:
             return False
-
-    # --------------------------------------------------------
-    # EXPIRATION
-    # --------------------------------------------------------
-
-    expires_at = subscription.get("expires_at")
-
-    if expires_at:
-
-        expiry = parse_datetime(expires_at)
-
-        if expiry and expiry <= now:
-
-            print(
-                "SUBSCRIPTION HAS EXPIRED:",
-                expires_at
-            )
-
-            return False
-
-    # --------------------------------------------------------
-    # PREMIUM VALID
-    # --------------------------------------------------------
-
-    print(
-        "VALID PREMIUM SUBSCRIPTION:",
-        subscription
-    )
 
     return True
+
+
+
+
 
 
 # ============================================================
@@ -521,34 +470,23 @@ def determine_user_access(
     # --------------------------------------------------------
 
     full_name = (
-        profile.get("full_name")
-        or ""
+        profile.get("full_name") or ""
     ).strip()
 
     learning_route = (
-        profile.get("learning_route")
-        or ""
+        profile.get("learning_route") or ""
     ).strip().lower()
 
     exam_type = (
-        profile.get("exam_type")
-        or ""
+        profile.get("exam_type") or ""
     ).strip()
 
     # --------------------------------------------------------
     # PROFILE COMPLETION
-    #
-    # University does not require exam_type.
-    # O-Level / secondary does.
     # --------------------------------------------------------
 
-    has_full_name = bool(
-        full_name
-    )
-
-    has_learning_route = bool(
-        learning_route
-    )
+    has_full_name = bool(full_name)
+    has_learning_route = bool(learning_route)
 
     has_exam_type = (
         True
@@ -567,43 +505,33 @@ def determine_user_access(
     # --------------------------------------------------------
 
     access_level = "normal"
-
     valid_subscription = None
 
     # --------------------------------------------------------
-    # PREMIUM
+    # PREMIUM — ONLY THE LATEST SUBSCRIPTION COUNTS
     # --------------------------------------------------------
 
-    for subscription in (
-        subscriptions or []
+    latest_subscription = (
+        (subscriptions or [None])[0]
+    )
+
+    if is_valid_premium_subscription(
+        latest_subscription
     ):
-
-        if is_valid_premium_subscription(
-            subscription
-        ):
-
-            valid_subscription = (
-                subscription
-            )
-
-            access_level = "premium"
-
-            break
+        valid_subscription = latest_subscription
+        access_level = "premium"
 
     # --------------------------------------------------------
     # NEXT ROUTE
     # --------------------------------------------------------
 
     if not profile_complete:
-
         next_route = "/student-profile"
 
     elif access_level == "premium":
-
         next_route = "/premium"
 
     else:
-
         next_route = "/dashboard"
 
     # --------------------------------------------------------
@@ -611,35 +539,121 @@ def determine_user_access(
     # --------------------------------------------------------
 
     return {
-
-        "profile_complete":
-            profile_complete,
-
-        "access_level":
-            access_level,
-
-        "is_premium":
-            access_level == "premium",
-
-        "next_route":
-            next_route,
-
-        "nickname":
-            full_name,
-
-        "learning_route":
-            profile.get(
-                "learning_route"
-            ),
-
-        "exam_type":
-            profile.get(
-                "exam_type"
-            ),
-
-        "premium_subscription":
-            valid_subscription,
+        "profile_complete": profile_complete,
+        "access_level": access_level,
+        "is_premium": access_level == "premium",
+        "next_route": next_route,
+        "nickname": full_name,
+        "learning_route": profile.get("learning_route"),
+        "exam_type": profile.get("exam_type"),
+        "premium_subscription": valid_subscription,
     }
+
+
+# ============================================================
+# NORMAL QUIZ — STUDENT ACCESS
+# ============================================================
+
+def get_request_student_access():
+    """Authenticate the student and determine their access."""
+
+    authorization = request.headers.get("Authorization", "")
+
+    if not authorization.startswith("Bearer "):
+        return None, {
+            "error": "Please sign in to access questions."
+        }, 401
+
+    token = authorization[7:].strip()
+
+    auth_user, error, status = get_authenticated_user(token)
+
+    if error:
+        return None, error, status
+
+    profile, error, status = get_user_profile(auth_user.get("id"))
+
+    if error:
+        return None, error, status
+
+    if not profile:
+        return None, {
+            "error": "Student profile was not found."
+        }, 404
+
+    subscriptions, error, status = get_user_subscription(profile.get("id"))
+
+    if error:
+        return None, error, status
+
+    access = determine_user_access(
+        auth_user,
+        profile,
+        subscriptions
+    )
+
+    return {
+        "profile": profile,
+        "is_premium": access["is_premium"]
+    }, None, 200
+
+
+def get_free_question_ids(subject):
+    """Get the configured Free Question Bank IDs for a subject."""
+
+    settings, error, status = supabase_get(
+        "subscription_settings",
+        {
+            "select": "free_questions_per_subject",
+            "id": "eq.1",
+            "limit": 1
+        }
+    )
+
+    if error:
+        return None, error, status
+
+    if not settings:
+        return None, {
+            "error": "Free Question Bank settings were not found."
+        }, 500
+
+    try:
+        free_limit = max(
+            0,
+            int(settings[0].get("free_questions_per_subject", 20))
+        )
+    except (ValueError, TypeError):
+        return None, {
+            "error": "Invalid Free Question Bank settings."
+        }, 500
+
+    if free_limit == 0:
+        return [], None, 200
+
+    bank_rows, error, status = supabase_get(
+        "free_question_bank",
+        {
+            "select": "question_id,position",
+            "subject": f"eq.{subject}",
+            "is_active": "eq.true",
+            "order": "position.asc",
+            "limit": free_limit
+        }
+    )
+
+    if error:
+        return None, error, status
+
+    question_ids = [
+        row["question_id"]
+        for row in bank_rows
+        if row.get("question_id") is not None
+    ]
+
+    return question_ids, None, 200
+
+
 
 # ============================================================
 # AUTH — CURRENT USER
@@ -1600,132 +1614,125 @@ def get_practice_topics():
 # QUESTIONS
 # ============================================================
 
-@app.route(
-    "/api/questions",
-    methods=["GET"]
-)
+@app.route("/api/questions", methods=["GET"])
 def get_questions():
 
-    subject = request.args.get(
-        "subject"
-    )
+    # --------------------------------------------------------
+    # AUTHENTICATE STUDENT
+    # --------------------------------------------------------
 
-    course_id = request.args.get(
-        "course_id"
-    )
+    student, error, status = get_request_student_access()
 
-    topic = request.args.get(
-        "topic"
-    )
+    if error:
+        return jsonify(error), status
 
-    mode = request.args.get(
-        "mode",
-        "practice"
-    ).lower()
+    is_premium = student["is_premium"]
 
-    limit = request.args.get(
-        "limit",
-        20
-    )
+    subject = request.args.get("subject")
+    course_id = request.args.get("course_id")
+    topic = request.args.get("topic")
+
+    mode = request.args.get("mode", "practice").lower()
 
     try:
-
-        limit = int(limit)
-
-        if limit < 1:
-            limit = 20
-
-        limit = min(
-            limit,
-            100
-        )
-
-    except (
-        ValueError,
-        TypeError
-    ):
-
+        limit = int(request.args.get("limit", 20))
+        limit = max(1, min(limit, 100))
+    except (ValueError, TypeError):
         limit = 20
 
     if not subject and not course_id:
-
         return jsonify({
+            "error": "Subject or course_id is required."
+        }), 400
 
-            "error":
-                "Subject or course_id is required"
-
+    if subject and course_id:
+        return jsonify({
+            "error": "Use either subject or course_id, not both."
         }), 400
 
     clean_subject = (
-
-        clean_basic_text(
-            subject
-        )
-
-        if subject
-
-        else None
+        clean_basic_text(subject)
+        if subject else None
     )
 
     clean_topic = (
-
-        clean_basic_text(
-            topic
-        )
-
-        if topic
-
-        else None
+        clean_basic_text(topic)
+        if topic else None
     )
 
     params = {
-
-        "select":
+        "select": (
             "id,subject,course_id,topic,"
             "question_text,option_a,option_b,"
             "option_c,option_d,correction_answer,"
-            "explanation,image_url",
-
-        "is_active":
-            "eq.true",
-
-        "limit":
-            1000,
+            "explanation,image_url"
+        ),
+        "is_active": "eq.true",
+        "limit": 1000
     }
 
-    if clean_subject:
-
-        params["subject"] = (
-            f"eq.{clean_subject}"
-        )
-
-        params["course_id"] = (
-            "is.null"
-        )
+    # --------------------------------------------------------
+    # COURSE QUESTIONS
+    # Courses remain Premium-only for now.
+    # --------------------------------------------------------
 
     if course_id:
 
-        try:
-
-            course_id = int(
-                course_id
-            )
-
-        except (
-            ValueError,
-            TypeError
-        ):
-
+        if not is_premium:
             return jsonify({
+                "error": (
+                    "Course-based quizzes are available "
+                    "to Premium students."
+                ),
+                "upgrade_required": True
+            }), 403
 
-                "error":
-                    "Invalid course_id"
-
+        try:
+            course_id = int(course_id)
+        except (ValueError, TypeError):
+            return jsonify({
+                "error": "Invalid course_id."
             }), 400
 
-        params["course_id"] = (
-            f"eq.{course_id}"
-        )
+        params["course_id"] = f"eq.{course_id}"
+
+    # --------------------------------------------------------
+    # SUBJECT QUESTIONS
+    # --------------------------------------------------------
+
+    else:
+
+        params["subject"] = f"eq.{clean_subject}"
+        params["course_id"] = "is.null"
+
+        if not is_premium:
+
+            question_ids, error, status = get_free_question_ids(
+                clean_subject
+            )
+
+            if error:
+                return jsonify(error), status
+
+            if not question_ids:
+                return jsonify({
+                    "questions": [],
+                    "count": 0,
+                    "mode": mode,
+                    "subject": clean_subject,
+                    "course_id": None,
+                    "topic": clean_topic or "mixed"
+                }), 200
+
+            params["id"] = (
+                "in.(" +
+                ",".join(str(qid) for qid in question_ids) +
+                ")"
+            )
+
+    # --------------------------------------------------------
+    # FETCH QUESTIONS
+    # --------------------------------------------------------
 
     rows, error, status = supabase_get(
         "questions",
@@ -1733,60 +1740,59 @@ def get_questions():
     )
 
     if error:
-
         return jsonify(error), status
 
-    
-    if clean_topic and clean_topic.casefold() != "mixed":
+    # --------------------------------------------------------
+    # PRESERVE FREE BANK ORDER BEFORE RANDOMIZATION
+    # --------------------------------------------------------
 
-       selected_topic = normalize_topic(clean_topic)
+    if clean_subject and not is_premium:
+        bank_order = {
+            question_id: index
+            for index, question_id in enumerate(question_ids)
+        }
 
-       rows = [
-        row
-        for row in rows
-        if normalize_topic(row.get("topic")) == selected_topic
-      ]
-
-
-    questions = [
-
-        normalize_question(
-            question
+        rows.sort(
+            key=lambda row: bank_order.get(
+                row.get("id"),
+                len(bank_order)
+            )
         )
 
+    # --------------------------------------------------------
+    # TOPIC FILTER
+    # --------------------------------------------------------
+
+    if clean_topic and clean_topic.casefold() != "mixed":
+
+        selected_topic = normalize_topic(clean_topic)
+
+        rows = [
+            row for row in rows
+            if normalize_topic(row.get("topic")) == selected_topic
+        ]
+
+    # --------------------------------------------------------
+    # NORMALIZE AND SHUFFLE
+    # --------------------------------------------------------
+
+    questions = [
+        normalize_question(question)
         for question in rows
     ]
 
-    random.shuffle(
-        questions
-    )
+    random.shuffle(questions)
 
-    questions = questions[
-        :limit
-    ]
+    questions = questions[:limit]
 
     return jsonify({
-
-        "questions":
-            questions,
-
-        "count":
-            len(questions),
-
-        "mode":
-            mode,
-
-        "subject":
-            clean_subject,
-
-        "course_id":
-            course_id,
-
-        "topic":
-            clean_topic or "mixed"
-
-    })
-
+        "questions": questions,
+        "count": len(questions),
+        "mode": mode,
+        "subject": clean_subject,
+        "course_id": course_id,
+        "topic": clean_topic or "mixed"
+    }), 200
 
 
 
@@ -1794,11 +1800,23 @@ def get_questions():
 # GET ONE QUESTION BY ID
 # ============================================================
 
-@app.route(
-    "/api/questions/<int:question_id>",
-    methods=["GET"]
-)
+@app.route("/api/questions/<int:question_id>", methods=["GET"])
 def get_question_by_id(question_id):
+
+    # --------------------------------------------------------
+    # AUTHENTICATE STUDENT
+    # --------------------------------------------------------
+
+    student, error, status = get_request_student_access()
+
+    if error:
+        return jsonify(error), status
+
+    is_premium = student["is_premium"]
+
+    # --------------------------------------------------------
+    # FETCH QUESTION
+    # --------------------------------------------------------
 
     rows, error, status = supabase_get(
         "questions",
@@ -1810,6 +1828,7 @@ def get_question_by_id(question_id):
                 "explanation,image_url"
             ),
             "id": f"eq.{question_id}",
+            "is_active": "eq.true",
             "limit": 1
         }
     )
@@ -1819,13 +1838,39 @@ def get_question_by_id(question_id):
 
     if not rows:
         return jsonify({
-            "error": "Question not found"
+            "error": "Question not found."
         }), 404
 
-    return jsonify({
-        "question": normalize_question(rows[0])
-    }), 200
+    question = rows[0]
 
+    # --------------------------------------------------------
+    # FREE STUDENT ACCESS CHECK
+    # --------------------------------------------------------
+
+    if not is_premium:
+
+        subject = question.get("subject")
+
+        if not subject or question.get("course_id") is not None:
+            return jsonify({
+                "error": "This question requires Premium access.",
+                "upgrade_required": True
+            }), 403
+
+        question_ids, error, status = get_free_question_ids(subject)
+
+        if error:
+            return jsonify(error), status
+
+        if question_id not in question_ids:
+            return jsonify({
+                "error": "This question is not in your Free Question Bank.",
+                "upgrade_required": True
+            }), 403
+
+    return jsonify({
+        "question": normalize_question(question)
+    }), 200
 
 # ============================================================
 # HEALTH CHECK
