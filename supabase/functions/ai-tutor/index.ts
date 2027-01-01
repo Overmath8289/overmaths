@@ -1,4 +1,4 @@
-
+﻿
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
@@ -186,7 +186,7 @@ Use a beginner-friendly teaching approach.
     // 5. SEND REQUEST TO GEMINI
     // ==========================================
 
-    const model = "gemini-3.8-flash";
+    const model = "gemini-3.5-flash-lite";
 
     const geminiUrl =
       `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
@@ -282,3 +282,4 @@ Use a beginner-friendly teaching approach.
     }, 500);
   }
 });
+
