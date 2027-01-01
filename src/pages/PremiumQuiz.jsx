@@ -2700,11 +2700,10 @@ if (isRetryQuiz) {
             {!isExamMode && currentAnswer && (
               <div
                 className={`pq-feedback ${
-                  normalizeAnswer(currentAnswer) ===
-                  getCorrectAnswer(currentQuestion)
-                    ? "pq-feedback-success"
-                    : "pq-feedback-error"
-                }`}
+  normalizeAnswer(currentAnswer) === getCorrectAnswer(currentQuestion)
+    ? "pq-feedback-success pq-feedback-celebration"
+    : "pq-feedback-error"
+}`}
               >
                 {normalizeAnswer(currentAnswer) ===
                 getCorrectAnswer(currentQuestion)
