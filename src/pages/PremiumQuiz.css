@@ -2894,3 +2894,67 @@
   }
 }
 
+
+
+
+
+
+/* PRACTICE MODE — COLOURFUL EXPLANATION CARD */
+
+.pq-screen[data-mode="practice"] .pq-practice-explanation {
+  margin-top: 16px;
+  padding: 15px 17px;
+  border: 1px solid rgba(117, 105, 235, .22);
+  border-radius: 15px;
+  background:
+    linear-gradient(135deg, rgba(117, 105, 235, .09), rgba(63, 183, 210, .09)),
+    var(--pq-card);
+  animation: pq-explanation-reveal .55s cubic-bezier(.2, .8, .2, 1) both;
+}
+
+.pq-screen[data-mode="practice"] .pq-practice-explanation-heading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 10px;
+  color: #7565d9;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: .075em;
+}
+
+.pq-screen[data-mode="practice"] .pq-practice-explanation-heading svg {
+  color: #e9a323;
+  flex-shrink: 0;
+}
+
+.pq-screen[data-mode="practice"] .pq-practice-explanation-content {
+  color: var(--pq-text);
+  font-size: 13px;
+  line-height: 1.85;
+}
+
+@keyframes pq-explanation-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(9px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 600px) {
+  .pq-screen[data-mode="practice"] .pq-practice-explanation {
+    padding: 13px;
+    border-radius: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pq-screen[data-mode="practice"] .pq-practice-explanation {
+    animation: none !important;
+  }
+}
+

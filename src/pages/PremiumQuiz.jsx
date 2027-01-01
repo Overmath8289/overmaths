@@ -2732,12 +2732,17 @@ src={
                   </strong>
 
                   {currentQuestion?.explanation && (
-                    <p>
-                      <MathText
-                        text={currentQuestion.explanation}
-                      />
-                    </p>
-                  )}
+  <div className="pq-practice-explanation">
+    <div className="pq-practice-explanation-heading">
+      <Lightbulb size={19} />
+      <span>LET'S UNDERSTAND IT!</span>
+    </div>
+
+    <div className="pq-practice-explanation-content">
+      <MathText text={currentQuestion.explanation} />
+    </div>
+  </div>
+)}
                 </div>
               </div>
             )}
