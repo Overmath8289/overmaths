@@ -2249,7 +2249,7 @@ if (isRetryQuiz) {
   */
 
   return (
-    <main className="pq-screen"  data-theme={resolvedTheme}>
+    <main className="pq-screen" data-theme={resolvedTheme} data-mode={isExamMode ? "exam" : "practice"}>
       <header className="pq-topbar">
         <button
           className="pq-brand"

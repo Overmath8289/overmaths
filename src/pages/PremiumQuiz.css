@@ -2267,3 +2267,155 @@
   }
 }
 
+
+/* =========================================
+   EXAMINATION MODE — QUESTION AREA REDESIGN
+   Existing quiz logic and theme variables preserved
+========================================= */
+
+.pq-screen[data-mode="exam"] .pq-question-card {
+  padding: clamp(24px, 3.2vw, 42px);
+  border-radius: 20px;
+}
+
+.pq-screen[data-mode="exam"] .pq-question-card-top {
+  margin-bottom: 34px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--pq-border);
+}
+
+.pq-screen[data-mode="exam"] .pq-question-number {
+  font-size: 12px;
+  letter-spacing: 0.09em;
+}
+
+.pq-screen[data-mode="exam"] .pq-question-content {
+  margin-bottom: 34px;
+}
+
+.pq-screen[data-mode="exam"] .pq-question-content h1 {
+  max-width: 1000px;
+  font-size: clamp(20px, 2.2vw, 29px);
+  line-height: 1.7;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.pq-screen[data-mode="exam"] .pq-options {
+  gap: 14px;
+}
+
+.pq-screen[data-mode="exam"] .pq-option {
+  min-height: 68px;
+  padding: 15px 19px;
+  gap: 16px;
+  border-width: 1.5px;
+  border-radius: 14px;
+}
+
+.pq-screen[data-mode="exam"] .pq-option:not(:disabled):hover {
+  border-color: var(--pq-primary);
+  background: var(--pq-primary-soft);
+  transform: translateY(-1px);
+}
+
+.pq-screen[data-mode="exam"] .pq-option:focus-visible {
+  outline: 3px solid var(--pq-primary);
+  outline-offset: 3px;
+}
+
+.pq-screen[data-mode="exam"] .pq-option-letter {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+
+.pq-screen[data-mode="exam"] .pq-option-text {
+  font-size: 15px;
+  line-height: 1.75;
+}
+
+.pq-screen[data-mode="exam"] .pq-question-footer {
+  margin-top: 38px;
+  padding-top: 24px;
+}
+
+.pq-screen[data-mode="exam"] .pq-question-footer > .pq-btn {
+  min-height: 46px;
+}
+
+@media (max-width: 850px) {
+  .pq-screen[data-mode="exam"] .pq-question-card {
+    padding: 25px 21px;
+  }
+
+  .pq-screen[data-mode="exam"] .pq-question-content h1 {
+    font-size: 21px;
+  }
+}
+
+@media (max-width: 600px) {
+  .pq-screen[data-mode="exam"] .pq-question-card {
+    padding: 19px 15px;
+    border-radius: 15px;
+  }
+
+  .pq-screen[data-mode="exam"] .pq-question-card-top {
+    margin-bottom: 23px;
+    padding-bottom: 14px;
+    gap: 10px;
+  }
+
+  .pq-screen[data-mode="exam"] .pq-question-content {
+    margin-bottom: 24px;
+  }
+
+  .pq-screen[data-mode="exam"] .pq-question-content h1 {
+    font-size: 18px;
+    line-height: 1.7;
+  }
+
+  .pq-screen[data-mode="exam"] .pq-options {
+    gap: 11px;
+  }
+
+  .pq-screen[data-mode="exam"] .pq-option {
+    min-height: 62px;
+    padding: 12px;
+    gap: 11px;
+    border-radius: 12px;
+  }
+
+  .pq-screen[data-mode="exam"] .pq-option-letter {
+    width: 33px;
+    height: 33px;
+    border-radius: 9px;
+  }
+
+  .pq-screen[data-mode="exam"] .pq-option-text {
+    font-size: 14px;
+    line-height: 1.65;
+  }
+
+  .pq-screen[data-mode="exam"] .pq-question-footer {
+    margin-top: 25px;
+    padding-top: 17px;
+  }
+}
+
+@media (max-width: 380px) {
+  .pq-screen[data-mode="exam"] .pq-question-card {
+    padding: 16px 12px;
+  }
+
+  .pq-screen[data-mode="exam"] .pq-option {
+    gap: 9px;
+    padding: 10px;
+  }
+
+  .pq-screen[data-mode="exam"] .pq-option-text {
+    font-size: 13px;
+  }
+}
+
