@@ -2734,5 +2734,49 @@
     animation: none !important;
     transition: none !important;
   }
+
+
+}
+
+
+
+
+
+
+
+
+/* PRACTICE MODE — OVERMATHS LEARNING MASCOT */
+
+.pq-screen[data-mode="practice"] .pq-feedback-mascot {
+  width: 76px;
+  height: 82px;
+  flex: 0 0 76px;
+  object-fit: contain;
+  align-self: center;
+  animation: pq-mascot-float 2.8s ease-in-out infinite;
+  filter: drop-shadow(0 5px 7px rgba(65, 77, 184, .14));
+}
+
+@keyframes pq-mascot-float {
+  0%, 100% {
+    transform: translateY(0) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-7px) rotate(2deg);
+  }
+}
+
+@media (max-width: 600px) {
+  .pq-screen[data-mode="practice"] .pq-feedback-mascot {
+    width: 58px;
+    height: 66px;
+    flex-basis: 58px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pq-screen[data-mode="practice"] .pq-feedback-mascot {
+    animation: none !important;
+  }
 }
 

@@ -2711,6 +2711,12 @@ if (isRetryQuiz) {
                   ? <CheckCircle2 size={19} />
                   : <XCircle size={19} />}
 
+                                <img
+                  src="/images/overmaths-mascot.svg"
+                  alt="Overmaths learning buddy"
+                  className="pq-feedback-mascot"
+                />
+
                 <div>
                   <strong>
                     {normalizeAnswer(currentAnswer) ===
