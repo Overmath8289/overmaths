@@ -699,3 +699,327 @@
     margin-left: 0;
   }
 }
+
+
+
+
+/* =========================================
+   CLEAR AND RESTART
+========================================= */
+
+.mq-restart-section {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 22px;
+  margin-bottom: 28px;
+  padding: 23px 25px;
+  background: #f7f6ff;
+  border: 1px solid #e5e0ff;
+  border-radius: 16px;
+}
+
+.mq-restart-section h2 {
+  margin: 0 0 7px;
+  color: #27334a;
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.mq-restart-section p {
+  max-width: 620px;
+  margin: 0;
+  color: #758096;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.mq-clear-btn {
+  flex-shrink: 0;
+  padding: 12px 17px;
+  background: #ffffff;
+  border: 1px solid #e2b9b9;
+  border-radius: 9px;
+  color: #b44c4c;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.mq-clear-btn:hover {
+  background: #fff0f0;
+  border-color: #d99595;
+}
+
+.mq-clear-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* SUCCESS MESSAGE */
+
+.mq-success {
+  margin-bottom: 22px;
+  padding: 15px 17px;
+  background: #edfaf2;
+  border: 1px solid #ccebd8;
+  border-radius: 11px;
+  color: #23784a;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+/* CONFIRMATION DIALOG */
+
+.mq-confirm-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(17, 24, 39, 0.58);
+  backdrop-filter: blur(4px);
+}
+
+.mq-confirm-dialog {
+  width: 100%;
+  max-width: 450px;
+  padding: 27px;
+  background: #ffffff;
+  border: 1px solid #e9edf4;
+  border-radius: 18px;
+  box-shadow: 0 20px 65px rgba(0, 0, 0, 0.2);
+}
+
+.mq-confirm-dialog h2 {
+  margin: 0 0 15px;
+  color: #202b43;
+  font-size: 21px;
+  font-weight: 800;
+}
+
+.mq-confirm-dialog p {
+  margin: 0 0 13px;
+  color: #748096;
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.mq-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 23px;
+}
+
+.mq-confirm-actions button {
+  padding: 11px 14px;
+  background: #f3f4f7;
+  border: 1px solid #e4e7ed;
+  border-radius: 9px;
+  color: #596579;
+  font-size: 12px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.mq-confirm-actions .mq-confirm-clear {
+  background: #b94c4c;
+  border-color: #b94c4c;
+  color: #ffffff;
+}
+
+.mq-confirm-actions .mq-confirm-clear:hover {
+  background: #a63e3e;
+}
+
+.mq-confirm-actions button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* RESTART RESPONSIVENESS */
+
+@media (max-width: 600px) {
+  .mq-restart-section {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 15px;
+    padding: 19px;
+  }
+
+  .mq-clear-btn {
+    width: 100%;
+  }
+
+  .mq-confirm-dialog {
+    padding: 22px 18px;
+  }
+
+  .mq-confirm-actions {
+    flex-direction: column-reverse;
+  }
+
+  .mq-confirm-actions button {
+    width: 100%;
+  }
+}
+
+
+/* =========================================
+   RETRY QUESTIONS — LAYOUT FIX
+========================================= */
+
+/* Retry section layout */
+.mq-restart-section:has(.mq-retry-controls) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 28px;
+  padding: 28px;
+  min-width: 0;
+}
+
+.mq-restart-section:has(.mq-retry-controls) > div {
+  min-width: 0;
+  width: 100%;
+}
+
+.mq-restart-section:has(.mq-retry-controls) h2 {
+  font-size: 20px;
+  line-height: 1.4;
+  margin-bottom: 9px;
+}
+
+.mq-restart-section:has(.mq-retry-controls) p {
+  color: #626f86;
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+/* Dropdown controls */
+.mq-retry-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  width: 100%;
+  margin-top: 22px;
+}
+
+.mq-retry-controls label {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+  color: #35415a;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.mq-retry-controls select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 46px;
+  padding: 0 38px 0 13px;
+  background-color: #ffffff;
+  border: 1px solid #dce1ec;
+  border-radius: 10px;
+  color: #26334b;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  outline: none;
+}
+
+.mq-retry-controls select:focus {
+  border-color: #7765dc;
+  box-shadow: 0 0 0 3px rgba(119, 101, 220, 0.12);
+}
+
+/* Available questions text */
+.mq-retry-available {
+  margin-top: 13px !important;
+  color: #6250c5 !important;
+  font-size: 12px !important;
+  font-weight: 750;
+}
+
+/* Retry button */
+.mq-retry-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 175px;
+  max-width: 220px;
+  min-height: 48px;
+  padding: 13px 19px;
+  background: linear-gradient(135deg, #6255df, #8964e9);
+  border: none;
+  border-radius: 10px;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.4;
+  text-align: center;
+  cursor: pointer;
+  box-shadow: 0 5px 14px rgba(105, 83, 218, 0.17);
+  transition: all 0.2s ease;
+}
+
+.mq-retry-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 19px rgba(105, 83, 218, 0.25);
+}
+
+.mq-retry-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* =========================================
+   MOBILE AND TABLET
+========================================= */
+
+@media (max-width: 850px) {
+  .mq-restart-section:has(.mq-retry-controls) {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+
+  .mq-retry-btn {
+    width: 100%;
+    max-width: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .mq-restart-section:has(.mq-retry-controls) {
+    padding: 20px 17px;
+    gap: 18px;
+  }
+
+  .mq-restart-section:has(.mq-retry-controls) h2 {
+    font-size: 18px;
+  }
+
+  .mq-retry-controls {
+    grid-template-columns: 1fr;
+    gap: 13px;
+    margin-top: 18px;
+  }
+
+  .mq-retry-controls select {
+    height: 48px;
+  }
+
+  .mq-retry-btn {
+    min-height: 48px;
+  }
+}
