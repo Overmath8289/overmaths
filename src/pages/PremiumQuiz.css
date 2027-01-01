@@ -2958,3 +2958,50 @@
   }
 }
 
+
+/* PRACTICE MODE — CORRECT ANSWER STREAK REWARD */
+
+.pq-screen[data-mode="practice"] .pq-practice-streak {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: fit-content;
+  margin-top: 12px;
+  padding: 8px 13px;
+  border: 1px solid rgba(245, 158, 11, .3);
+  border-radius: 999px;
+  background: linear-gradient(110deg, #fff0bd, #ffe0cf, #fce0f2);
+  color: #a94b16;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: .045em;
+  box-shadow: 0 4px 12px rgba(234, 145, 48, .13);
+  animation: pq-streak-pop .45s cubic-bezier(.2, .8, .2, 1) both;
+}
+
+@keyframes pq-streak-pop {
+  0% {
+    opacity: 0;
+    transform: scale(.8) translateY(5px);
+  }
+  65% {
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@media (max-width: 600px) {
+  .pq-screen[data-mode="practice"] .pq-practice-streak {
+    font-size: 10px;
+    padding: 7px 11px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pq-screen[data-mode="practice"] .pq-practice-streak {
+    animation: none !important;
+  }
+}

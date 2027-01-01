@@ -587,6 +587,8 @@ const requestedCount = isRetryQuiz
     initialSavedAttempt?.answers || {}
   );
 
+const [practiceStreak, setPracticeStreak] = useState(0);
+
   const [marked, setMarked] = useState(
     initialSavedAttempt?.marked || []
   );
@@ -1200,6 +1202,7 @@ const loadQuestions = useCallback(async () => {
 
     setQuestions(result.questions);
     setAnswers({});
+    setPracticeStreak(0);
     setMarked([]);
     setCurrentIndex(0);
 
@@ -1402,9 +1405,19 @@ const loadQuestions = useCallback(async () => {
     }
 
     setAnswers((previous) => ({
-      ...previous,
-      [currentQuestion.id]: letter,
-    }));
+  ...previous,
+  [currentQuestion.id]: letter,
+}));
+
+if (!isExamMode) {
+  const isCorrect =
+    normalizeAnswer(letter) ===
+    getCorrectAnswer(currentQuestion);
+
+  setPracticeStreak((previous) =>
+    isCorrect ? previous + 1 : 0
+  );
+}
   };
 
   /*
@@ -1730,6 +1743,7 @@ if (isRetryQuiz) {
 
     setQuestions([]);
     setAnswers({});
+    setPracticeStreak(0);
     setMarked([]);
     setCurrentIndex(0);
     setActiveSubject("");
@@ -2730,6 +2744,17 @@ src={
                       ? "Correct answer"
                       : "Not quite. Review the correct answer."}
                   </strong>
+
+                  {practiceStreak >= 2 && (
+  <div className="pq-practice-streak">
+    🔥 {practiceStreak} CORRECT IN A ROW!
+    {practiceStreak >= 10
+      ? " AMAZING!"
+      : practiceStreak >= 5
+        ? " ON FIRE!"
+        : " KEEP GOING!"}
+  </div>
+)}
 
                   {currentQuestion?.explanation && (
   <div className="pq-practice-explanation">
