@@ -1,4 +1,4 @@
-
+﻿
 import React, {
   useCallback,
   useEffect,
@@ -636,7 +636,6 @@ const requestedCount = isRetryQuiz
   const [showSubmitModal, setShowSubmitModal] = useState(false);
   const [showQuitModal, setShowQuitModal] = useState(false);
   const [showPalette, setShowPalette] = useState(true);
-  const [mobilePaletteOpen, setMobilePaletteOpen] = useState(false);
 
   const [reviewIndex, setReviewIndex] = useState(0);
   const [showExplanation, setShowExplanation] = useState(false);
@@ -2327,11 +2326,13 @@ if (isRetryQuiz) {
 
           {examEnvironment.allowQuestionNavigation && (
             <button
+              type="button"
               className="pq-icon-btn"
-              titleonClick={() => {
-  setShowPalette((value) => !value);
-  setMobilePaletteOpen((value) => !value);
-}}
+              title="Question navigator"
+              aria-label="Question navigator"
+              onClick={() => {
+                setShowPalette((value) => !value);
+              }}
             >
               <LayoutGrid size={18} />
             </button>
@@ -2452,7 +2453,107 @@ if (isRetryQuiz) {
             </div>
           )}
 
-          <div className="pq-question-card">
+{examEnvironment.allowQuestionNavigation && (
+          <>
+              <div className={`pq-sidebar-card pq-horizontal-palette ${showPalette ? "" : "pq-horizontal-palette-hidden"}`}>
+                <div className="pq-sidebar-heading">
+                  <div>
+                    <LayoutGrid size={18} />
+                    <h2>
+                      {isMyExam && activeSection
+                        ? `${activeSection.name} questions`
+                        : "Question palette"}
+                    </h2>
+                  </div>
+
+                  <span>
+                    {visibleQuestionIndexes.length}
+                  </span>
+                </div>
+
+                <p className="pq-sidebar-hint">
+                  Select a question to move directly to it.
+                </p>
+
+                <div className="pq-question-grid">
+                  {visibleQuestionIndexes.map((index) => {
+                    const question = questions[index];
+
+                    const isAnswered =
+                      answers[question.id] != null &&
+                      answers[question.id] !== "";
+
+                    const isMarked = marked.includes(
+                      question.id
+                    );
+
+                    return (
+                      <button
+                        key={question.id ?? index}
+                        onClick={() =>
+                          goToQuestion(index)
+                        }
+                        disabled={submitting}
+                        className={`pq-palette-number ${
+                          index === currentIndex
+                            ? "is-current"
+                            : ""
+                        } ${
+                          isAnswered
+                            ? "is-answered"
+                            : ""
+                        } ${
+                          isMarked
+                            ? "is-marked"
+                            : ""
+                        }`}
+                        title={`Question ${index + 1}${
+                          isAnswered
+                            ? ", answered"
+                            : ", unanswered"
+                        }${
+                          isMarked
+                            ? ", marked for review"
+                            : ""
+                        }`}
+                      >
+                        {index + 1}
+
+                        {isMarked && (
+                          <span className="pq-palette-flag" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="pq-palette-legend">
+                  <span>
+                    <i className="legend-current" />
+                    Current
+                  </span>
+
+                  <span>
+                    <i className="legend-answered" />
+                    Answered
+                  </span>
+
+                  <span>
+                    <i className="legend-marked" />
+                    Review
+                  </span>
+
+                  <span>
+                    <i className="legend-empty" />
+                    Unanswered
+                  </span>
+                </div>
+              </div>
+
+          </>
+        )}
+
+                    <div className="pq-question-card">
             <div
               className="pq-question-stage"
               key={currentIndex}
@@ -2705,117 +2806,9 @@ if (isRetryQuiz) {
 
         {examEnvironment.allowQuestionNavigation && (
   <>
-    {mobilePaletteOpen && (
-      <button
-        type="button"
-        className="pq-palette-backdrop"
-        aria-label="Close question navigator"
-        onClick={() => setMobilePaletteOpen(false)}
-      />
-    )}
 
-    <aside
-      className={`pq-sidebar ${
-        showPalette ? "" : "pq-sidebar-hidden"
-      } ${
-        mobilePaletteOpen ? "pq-sidebar-mobile-open" : ""
-      }`}
-    >
-              <div className="pq-sidebar-card">
-                <div className="pq-sidebar-heading">
-                  <div>
-                    <LayoutGrid size={18} />
-                    <h2>
-                      {isMyExam && activeSection
-                        ? `${activeSection.name} questions`
-                        : "Question palette"}
-                    </h2>
-                  </div>
 
-                  <span>
-                    {visibleQuestionIndexes.length}
-                  </span>
-                </div>
-
-                <p className="pq-sidebar-hint">
-                  Select a question to move directly to it.
-                </p>
-
-                <div className="pq-question-grid">
-                  {visibleQuestionIndexes.map((index) => {
-                    const question = questions[index];
-
-                    const isAnswered =
-                      answers[question.id] != null &&
-                      answers[question.id] !== "";
-
-                    const isMarked = marked.includes(
-                      question.id
-                    );
-
-                    return (
-                      <button
-                        key={question.id ?? index}
-                        onClick={() =>
-                          goToQuestion(index)
-                        }
-                        disabled={submitting}
-                        className={`pq-palette-number ${
-                          index === currentIndex
-                            ? "is-current"
-                            : ""
-                        } ${
-                          isAnswered
-                            ? "is-answered"
-                            : ""
-                        } ${
-                          isMarked
-                            ? "is-marked"
-                            : ""
-                        }`}
-                        title={`Question ${index + 1}${
-                          isAnswered
-                            ? ", answered"
-                            : ", unanswered"
-                        }${
-                          isMarked
-                            ? ", marked for review"
-                            : ""
-                        }`}
-                      >
-                        {index + 1}
-
-                        {isMarked && (
-                          <span className="pq-palette-flag" />
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="pq-palette-legend">
-                  <span>
-                    <i className="legend-current" />
-                    Current
-                  </span>
-
-                  <span>
-                    <i className="legend-answered" />
-                    Answered
-                  </span>
-
-                  <span>
-                    <i className="legend-marked" />
-                    Review
-                  </span>
-
-                  <span>
-                    <i className="legend-empty" />
-                    Unanswered
-                  </span>
-                </div>
-              </div>
-
+    <aside className="pq-sidebar">
               <div className="pq-sidebar-card pq-summary-card">
                 <div className="pq-sidebar-heading">
                   <div>
@@ -3109,3 +3102,8 @@ if (isRetryQuiz) {
     </main>
   );
 }
+
+
+
+
+

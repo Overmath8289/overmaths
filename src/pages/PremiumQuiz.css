@@ -2169,3 +2169,101 @@
     transition-duration: .01ms !important;
   }
 }
+
+/* HORIZONTAL QUESTION NAVIGATOR REDESIGN */
+
+/* The question navigator is a horizontal strip at every screen size. */
+.pq-horizontal-palette {
+  width: 100%;
+  min-width: 0;
+  margin-bottom: 18px;
+}
+
+.pq-horizontal-palette-hidden {
+  display: none !important;
+}
+
+.pq-horizontal-palette .pq-question-grid {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 5px 2px 11px;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+
+.pq-horizontal-palette .pq-palette-number {
+  flex: 0 0 42px;
+  width: 42px;
+  min-width: 42px;
+  height: 42px;
+  aspect-ratio: auto;
+  touch-action: manipulation;
+}
+
+.pq-horizontal-palette .pq-palette-legend {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 12px;
+}
+
+/* Restore the session summary to normal document flow on mobile. */
+@media (max-width: 850px) {
+  .pq-sidebar {
+    display: flex;
+    flex-direction: column;
+    position: static;
+    top: auto;
+    right: auto;
+    bottom: auto;
+    z-index: auto;
+    width: 100%;
+    max-height: none;
+    min-width: 0;
+    overflow: visible;
+    padding: 0;
+    opacity: 1;
+    pointer-events: auto;
+    transform: none;
+    align-self: stretch;
+  }
+
+  .pq-sidebar-card {
+    width: 100%;
+    min-width: 0;
+    flex-shrink: 1;
+  }
+
+  .pq-horizontal-palette {
+    margin-bottom: 14px;
+  }
+
+  .pq-horizontal-palette .pq-question-grid {
+    gap: 7px;
+  }
+
+  .pq-horizontal-palette .pq-palette-number {
+    flex-basis: 40px;
+    width: 40px;
+    min-width: 40px;
+    height: 40px;
+  }
+}
+
+@media (max-width: 600px) {
+  .pq-horizontal-palette {
+    padding: 14px;
+  }
+
+  .pq-horizontal-palette .pq-palette-legend {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
