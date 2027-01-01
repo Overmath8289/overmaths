@@ -1,0 +1,79 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 340" fill="none">
+  <defs>
+    <linearGradient id="body" x1="75" y1="90" x2="250" y2="290" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#63D9F5"/>
+      <stop offset="1" stop-color="#5965E9"/>
+    </linearGradient>
+    <linearGradient id="cap" x1="95" y1="20" x2="235" y2="100" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#9B7BFF"/>
+      <stop offset="1" stop-color="#5865E9"/>
+    </linearGradient>
+    <linearGradient id="belly" x1="110" y1="205" x2="215" y2="295" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#DCEBFF"/>
+    </linearGradient>
+    <filter id="shadow" x="30" y="35" width="260" height="300" filterUnits="userSpaceOnUse">
+      <feGaussianBlur stdDeviation="7"/>
+    </filter>
+  </defs>
+
+  <ellipse cx="160" cy="315" rx="91" ry="12" fill="#5965E9" opacity=".13" filter="url(#shadow)"/>
+
+  <!-- Antenna -->
+  <path d="M160 61V43" stroke="#5263D9" stroke-width="9" stroke-linecap="round"/>
+  <circle cx="160" cy="34" r="12" fill="#FFBE55" stroke="#E99A35" stroke-width="3"/>
+
+  <!-- Graduation cap -->
+  <path d="M79 72L160 28L241 72L160 113L79 72Z" fill="url(#cap)" stroke="#414DB8" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M113 89V112C139 133 181 133 207 112V89" fill="#7565EA" stroke="#414DB8" stroke-width="4"/>
+  <path d="M241 72V111" stroke="#F4A93E" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="241" cy="116" r="7" fill="#FFBE55"/>
+
+  <!-- Ears -->
+  <rect x="49" y="143" width="27" height="63" rx="13" fill="#5965E9" stroke="#414DB8" stroke-width="5"/>
+  <rect x="244" y="143" width="27" height="63" rx="13" fill="#5965E9" stroke="#414DB8" stroke-width="5"/>
+
+  <!-- Body -->
+  <rect x="78" y="91" width="164" height="220" rx="66" fill="url(#body)" stroke="#414DB8" stroke-width="6"/>
+
+  <!-- Face panel -->
+  <rect x="94" y="116" width="132" height="103" rx="39" fill="#F4FBFF" stroke="#414DB8" stroke-width="4"/>
+
+  <!-- Eyes -->
+  <ellipse cx="132" cy="159" rx="12" ry="16" fill="#263B72"/>
+  <ellipse cx="188" cy="159" rx="12" ry="16" fill="#263B72"/>
+  <circle cx="136" cy="153" r="4" fill="white"/>
+  <circle cx="192" cy="153" r="4" fill="white"/>
+
+  <!-- Cheeks -->
+  <ellipse cx="111" cy="183" rx="11" ry="6" fill="#FF9DAF" opacity=".8"/>
+  <ellipse cx="209" cy="183" rx="11" ry="6" fill="#FF9DAF" opacity=".8"/>
+
+  <!-- Smile -->
+  <path d="M145 193Q160 184 175 193" stroke="#263B72" stroke-width="5" stroke-linecap="round"/>
+
+  <!-- Arms -->
+  <path d="M79 216L56 238" stroke="#414DB8" stroke-width="15" stroke-linecap="round"/>
+  <path d="M241 216L264 238" stroke="#414DB8" stroke-width="15" stroke-linecap="round"/>
+  <circle cx="54" cy="242" r="13" fill="#FFBE55" stroke="#E99A35" stroke-width="4"/>
+  <circle cx="266" cy="242" r="13" fill="#FFBE55" stroke="#E99A35" stroke-width="4"/>
+
+  <!-- Belly panel -->
+  <rect x="111" y="230" width="98" height="67" rx="27" fill="url(#belly)" stroke="#414DB8" stroke-width="4"/>
+
+  <!-- Mathematics symbol -->
+  <path d="M145 250H175M160 235V265" stroke="#5965E9" stroke-width="7" stroke-linecap="round"/>
+  <circle cx="145" cy="282" r="4" fill="#FFBE55"/>
+  <circle cx="175" cy="282" r="4" fill="#FFBE55"/>
+
+  <!-- Feet -->
+  <path d="M113 303V315H91Q82 315 82 307Q82 299 91 299H113" fill="#5965E9" stroke="#414DB8" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M207 303V315H229Q238 315 238 307Q238 299 229 299H207" fill="#5965E9" stroke="#414DB8" stroke-width="4" stroke-linejoin="round"/>
+
+  <!-- Sparkles -->
+  <path d="M43 91L48 103L60 108L48 113L43 125L38 113L26 108L38 103L43 91Z" fill="#FFBE55"/>
+  <path d="M273 145L277 154L286 158L277 162L273 171L269 162L260 158L269 154L273 145Z" fill="#55DDB2"/>
+  <circle cx="62" cy="174" r="4" fill="#FFBE55"/>
+  <circle cx="258" cy="89" r="5" fill="#FFBE55"/>
+</svg>
+

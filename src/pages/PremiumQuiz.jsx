@@ -2712,9 +2712,16 @@ if (isRetryQuiz) {
                   : <XCircle size={19} />}
 
                                 <img
-                  src="/images/overmaths-mascot.svg"
-                  alt="Overmaths learning buddy"
-                  className="pq-feedback-mascot"
+src={
+  normalizeAnswer(currentAnswer) === getCorrectAnswer(currentQuestion)
+    ? "/images/overmaths-mascot.svg"
+    : "/images/overmaths-mascot-encourage.svg"
+}                  alt="Overmaths learning buddy"
+                  className={`pq-feedback-mascot ${
+  normalizeAnswer(currentAnswer) === getCorrectAnswer(currentQuestion)
+    ? "is-happy"
+    : "is-encouraging"
+}`}
                 />
 
                 <div>
