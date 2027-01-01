@@ -23,19 +23,55 @@ export async function getOriginalQuestion(questionId) {
     throw new Error("Question ID is missing.");
   }
 
-  const response = await fetch(
-    `${API_URL}/api/questions/${encodeURIComponent(questionId)}`
-  );
+  // Retrieve the current Supabase login session.
+  const {
+    data: sessionData,
+    error: sessionError,
+  } = await supabase.auth.getSession();
 
-  if (!response.ok) {
-    throw new Error(
-      response.status === 404
-        ? "The original question could not be found."
-        : "Unable to retrieve the original question. Please try again."
-    );
+  if (sessionError) {
+    throw sessionError;
   }
 
-  const data = await response.json();
+  const token = sessionData?.session?.access_token;
+
+  if (!token) {
+    throw new Error("Your login session has expired. Please sign in again.");
+  }
+
+  // Send the authentication token to the Flask backend.
+  const response = await fetch(
+    `${API_URL}/api/questions/${encodeURIComponent(questionId)}`,
+    {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/json",
+      },
+    }
+  );
+
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    if (response.status === 401) {
+      throw new Error("Your login session has expired. Please sign in again.");
+    }
+
+    if (response.status === 403) {
+      throw new Error(
+        data?.error || "You do not have access to this question."
+      );
+    }
+
+    if (response.status === 404) {
+      throw new Error("The original question could not be found.");
+    }
+
+    throw new Error(
+      data?.error || "Unable to retrieve the original question. Please try again."
+    );
+  }
 
   if (!data?.question) {
     throw new Error("The original question data is unavailable.");
@@ -43,7 +79,6 @@ export async function getOriginalQuestion(questionId) {
 
   return data.question;
 }
-
 export async function updateMissedQuestionStatus(id, status) {
   const { data, error } = await supabase
     .from("ai_missed_questions")
