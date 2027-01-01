@@ -2573,3 +2573,166 @@
   }
 }
 
+
+
+
+
+
+
+
+/* =========================================================
+   PRACTICE MODE — INTERACTIVE LEARNING EXPERIENCE
+   Layer 1: Answer reactions and feedback animations
+   Examination Mode remains untouched.
+   ========================================================= */
+
+.pq-screen[data-mode="practice"] .pq-option {
+  position: relative;
+  overflow: hidden;
+  border-width: 1.5px;
+  transition:
+    border-color .25s ease,
+    background .25s ease,
+    box-shadow .25s ease,
+    transform .25s cubic-bezier(.2, .8, .2, 1);
+}
+
+.pq-screen[data-mode="practice"] .pq-option:not(:disabled):hover {
+  transform: translateY(-3px) scale(1.005);
+  box-shadow: 0 9px 22px rgba(49, 91, 234, .10);
+}
+
+.pq-screen[data-mode="practice"] .pq-option.is-correct {
+  border-color: var(--pq-success);
+  background: var(--pq-success-soft);
+  box-shadow: 0 5px 18px rgba(22, 134, 92, .12);
+  animation: pq-practice-correct .48s cubic-bezier(.2, .8, .2, 1) both;
+}
+
+.pq-screen[data-mode="practice"] .pq-option.is-wrong {
+  border-color: var(--pq-danger);
+  background: var(--pq-danger-soft);
+  box-shadow: 0 5px 18px rgba(214, 76, 85, .10);
+  animation: pq-practice-wrong .38s ease both;
+}
+
+.pq-screen[data-mode="practice"] .pq-option.is-correct .pq-option-letter {
+  animation: pq-practice-letter-pop .38s ease both;
+}
+
+.pq-screen[data-mode="practice"] .pq-option.is-wrong .pq-option-letter {
+  animation: pq-practice-letter-shake .35s ease both;
+}
+
+.pq-screen[data-mode="practice"] .pq-feedback {
+  position: relative;
+  gap: 15px;
+  margin-top: 25px;
+  padding: 20px 21px;
+  border-width: 1.5px;
+  border-radius: 17px;
+  animation: pq-practice-feedback-enter .55s cubic-bezier(.2, .8, .2, 1) both;
+}
+
+.pq-screen[data-mode="practice"] .pq-feedback-success {
+  background:
+    radial-gradient(circle at 100% 0%, rgba(50, 205, 130, .13), transparent 42%),
+    var(--pq-success-soft);
+  border-color: rgba(22, 134, 92, .32);
+}
+
+.pq-screen[data-mode="practice"] .pq-feedback-error {
+  background:
+    radial-gradient(circle at 100% 0%, rgba(255, 155, 75, .12), transparent 42%),
+    var(--pq-danger-soft);
+  border-color: rgba(214, 76, 85, .28);
+}
+
+.pq-screen[data-mode="practice"] .pq-feedback > svg {
+  width: 25px;
+  height: 25px;
+  margin-top: 1px;
+  animation: pq-practice-icon-pop .5s cubic-bezier(.2, .8, .2, 1) both;
+}
+
+.pq-screen[data-mode="practice"] .pq-feedback strong {
+  font-size: 14px;
+  font-weight: 850;
+  letter-spacing: -.01em;
+}
+
+.pq-screen[data-mode="practice"] .pq-feedback p {
+  margin-top: 8px;
+  line-height: 1.8;
+}
+
+@keyframes pq-practice-correct {
+  0% { transform: scale(.97); }
+  55% { transform: scale(1.025); }
+  100% { transform: scale(1); }
+}
+
+@keyframes pq-practice-wrong {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  50% { transform: translateX(4px); }
+  75% { transform: translateX(-2px); }
+}
+
+@keyframes pq-practice-letter-pop {
+  0% { transform: scale(.8); }
+  65% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+
+@keyframes pq-practice-letter-shake {
+  0%, 100% { transform: rotate(0); }
+  35% { transform: rotate(-9deg); }
+  70% { transform: rotate(7deg); }
+}
+
+@keyframes pq-practice-feedback-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(16px) scale(.97);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.005);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes pq-practice-icon-pop {
+  0% { transform: scale(.5) rotate(-18deg); }
+  65% { transform: scale(1.2) rotate(5deg); }
+  100% { transform: scale(1) rotate(0); }
+}
+
+@media (max-width: 600px) {
+  .pq-screen[data-mode="practice"] .pq-feedback {
+    gap: 11px;
+    padding: 16px;
+    border-radius: 14px;
+  }
+
+  .pq-screen[data-mode="practice"] .pq-feedback > svg {
+    width: 22px;
+    height: 22px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pq-screen[data-mode="practice"] .pq-option,
+  .pq-screen[data-mode="practice"] .pq-option.is-correct,
+  .pq-screen[data-mode="practice"] .pq-option.is-wrong,
+  .pq-screen[data-mode="practice"] .pq-feedback,
+  .pq-screen[data-mode="practice"] .pq-feedback > svg {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
