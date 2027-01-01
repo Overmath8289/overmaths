@@ -21,28 +21,48 @@ async function getAccessToken() {
   return token
 }
 
+
 async function apiRequest(path, options = {}) {
-  const token = await getAccessToken()
+  const token = await getAccessToken();
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...options,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
-      ...options.headers,
-    },
-  })
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 15000);
 
-  const payload = await response.json().catch(() => ({}))
+  try {
+    const response = await fetch(`${API_BASE_URL}${path}`, {
+      ...options,
+      signal: controller.signal,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+        ...options.headers,
+      },
+    });
 
-  if (!response.ok || payload.success === false) {
-    throw new Error(
-      payload.error || 'The request could not be completed.'
-    )
+    const payload = await response.json().catch(() => ({}));
+
+    if (!response.ok || payload.success === false) {
+      throw new Error(
+        payload.error || 'The request could not be completed.'
+      );
+    }
+
+    return payload;
+  } catch (error) {
+    if (error.name === 'AbortError') {
+      throw new Error(
+        'The server is taking too long to respond. Please try again.'
+      );
+    }
+
+    throw error;
+  } finally {
+    clearTimeout(timeoutId);
   }
-
-  return payload
 }
+
+ 
+
 
 // ------------------------------------------------------------
 // CURRENT PREMIUM STATUS

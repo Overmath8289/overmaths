@@ -100,7 +100,7 @@ def supabase_get(table, params):
             url,
             headers=supabase_headers(),
             params=params,
-            timeout=15
+            timeout=8
         )
 
     except requests.RequestException as error:
@@ -205,7 +205,7 @@ def get_authenticated_user(access_token):
                 "apikey": SUPABASE_SERVICE_KEY,
                 "Authorization": f"Bearer {access_token}",
             },
-            timeout=15
+            timeout=8
         )
 
     except requests.RequestException as error:
@@ -297,64 +297,38 @@ def get_user_profile(auth_user_id):
 # SUBSCRIPTIONS
 # ============================================================
 
+
 def get_user_subscription(user_id):
     """
-    Retrieve subscriptions using public.users.id.
-
-    IMPORTANT:
-
-    subscriptions.user_id references:
-
-        public.users.id
-
-    NOT:
-
-        auth.users.id
+    Retrieve only the latest subscription using public.users.id.
+    subscriptions.user_id references public.users.id,
+    NOT auth.users.id.
     """
 
     if not user_id:
-
         return None, {
             "error": "Public user ID is required"
         }, 400
 
-    print(
-        "LOOKING FOR SUBSCRIPTIONS WHERE user_id =",
-        user_id
-    )
-
     rows, error, status = supabase_get(
         "subscriptions",
         {
-            "select": "*",
-
+            "select": (
+                "id,user_id,plan,status,"
+                "started_at,expires_at,created_at"
+            ),
             "user_id": f"eq.{user_id}",
-
             "order": "created_at.desc,id.desc",
-
-            "limit": 100,
+            "limit": 1,
         }
     )
 
     if error:
-
-        print(
-            "SUBSCRIPTION LOOKUP ERROR:",
-            error
-        )
-
+        print("SUBSCRIPTION LOOKUP ERROR:", error)
         return None, error, status
 
-    print(
-        "SUBSCRIPTION ROWS FOUND:",
-        rows
-    )
+    return rows or [], None, 200
 
-    if not rows:
-
-        return [], None, 200
-
-    return rows, None, 200
 
 
 # ============================================================
