@@ -567,7 +567,7 @@ const examEnvironment = useMemo(
   config.retryQuestionIds
 )
   ? config.retryQuestionIds
-  : [];
+  : EMPTY_ARRAY;
 
 const isRetryQuiz = retryQuestionIds.length > 0;
 
