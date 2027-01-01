@@ -2419,3 +2419,157 @@
   }
 }
 
+
+/* =========================================
+   EXAMINATION MODE — HEADER AND PROGRESS
+   Visual refinement only; existing logic preserved
+========================================= */
+
+.pq-screen[data-mode="exam"] .pq-topbar {
+  min-height: 82px;
+  gap: clamp(14px, 2vw, 28px);
+  padding: 13px clamp(18px, 4vw, 54px);
+  background: var(--pq-surface);
+  border-bottom: 1px solid var(--pq-border);
+}
+
+.pq-screen[data-mode="exam"] .pq-brand-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .12);
+}
+
+.pq-screen[data-mode="exam"] .pq-session-title {
+  gap: 4px;
+}
+
+.pq-screen[data-mode="exam"] .pq-session-title > span {
+  font-size: 12px;
+  letter-spacing: .035em;
+}
+
+.pq-screen[data-mode="exam"] .pq-session-title strong {
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.pq-screen[data-mode="exam"] .pq-mode-exam {
+  min-height: 36px;
+  padding: 0 13px;
+  border: 1px solid var(--pq-warning);
+  border-color: color-mix(in srgb, var(--pq-warning) 25%, transparent);
+  border-radius: 10px;
+}
+
+.pq-screen[data-mode="exam"] .pq-timer {
+  min-width: 112px;
+  height: 42px;
+  border-radius: 11px;
+  font-size: 16px;
+  letter-spacing: .035em;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .04);
+}
+
+.pq-screen[data-mode="exam"] .pq-timer-warning {
+  animation: pq-exam-timer-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes pq-exam-timer-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(214, 76, 85, 0); }
+  50% { box-shadow: 0 0 0 4px rgba(214, 76, 85, .10); }
+}
+
+.pq-screen[data-mode="exam"] .pq-progress-strip {
+  min-height: 65px;
+  padding: 13px clamp(18px, 4vw, 54px);
+  gap: 22px;
+  background: var(--pq-surface);
+}
+
+.pq-screen[data-mode="exam"] .pq-progress-info {
+  gap: 4px;
+}
+
+.pq-screen[data-mode="exam"] .pq-progress-info span {
+  font-size: 9px;
+  letter-spacing: .13em;
+}
+
+.pq-screen[data-mode="exam"] .pq-progress-info strong {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.pq-screen[data-mode="exam"] .pq-progress-track {
+  height: 9px;
+  border-radius: 99px;
+}
+
+.pq-screen[data-mode="exam"] .pq-progress-track > div {
+  border-radius: inherit;
+  transition: width .4s cubic-bezier(.22, 1, .36, 1);
+}
+
+.pq-screen[data-mode="exam"] .pq-progress-percent {
+  font-size: 14px;
+  font-weight: 850;
+}
+
+@media (max-width: 850px) {
+  .pq-screen[data-mode="exam"] .pq-topbar {
+    gap: 12px;
+    padding: 12px 18px;
+  }
+
+  .pq-screen[data-mode="exam"] .pq-session-title {
+    align-items: flex-start;
+    text-align: left;
+  }
+}
+
+@media (max-width: 600px) {
+  .pq-screen[data-mode="exam"] .pq-topbar {
+    padding: 10px 14px;
+    gap: 10px;
+  }
+
+  .pq-screen[data-mode="exam"] .pq-brand-icon {
+    width: 34px;
+    height: 34px;
+  }
+
+  .pq-screen[data-mode="exam"] .pq-session-title {
+    flex-basis: 100%;
+    order: 3;
+    padding: 3px 0 1px;
+  }
+
+  .pq-screen[data-mode="exam"] .pq-topbar-actions {
+    gap: 6px;
+  }
+
+  .pq-screen[data-mode="exam"] .pq-mode-pill {
+    min-height: 32px;
+    padding: 0 8px;
+    font-size: 9px;
+  }
+
+  .pq-screen[data-mode="exam"] .pq-timer {
+    min-width: 82px;
+    height: 35px;
+    padding: 0 7px;
+    font-size: 13px;
+    gap: 5px;
+  }
+
+  .pq-screen[data-mode="exam"] .pq-progress-strip {
+    padding: 11px 14px;
+    gap: 9px 12px;
+  }
+
+  .pq-screen[data-mode="exam"] .pq-progress-track {
+    height: 7px;
+  }
+}
+
