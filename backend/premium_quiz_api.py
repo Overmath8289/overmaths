@@ -97,6 +97,7 @@ def db_get(table, params):
 
     try:
         return response.json(), 200
+
     except ValueError:
         return None, 502
 
@@ -104,7 +105,6 @@ def db_get(table, params):
 def db_get_all(table, params, page_size=500):
     """
     Retrieve all matching database records in pages.
-    This avoids silently limiting the question bank.
     """
 
     all_rows = []
@@ -170,6 +170,7 @@ def db_insert(table, payload):
 
     try:
         rows = response.json()
+
     except ValueError:
         return None, 502
 
@@ -237,6 +238,7 @@ def db_rpc(function_name, payload):
 
     try:
         result = response.json()
+
     except ValueError:
         return None, 502
 
@@ -313,6 +315,7 @@ def authenticate():
 
     try:
         auth_user = response.json()
+
     except ValueError:
         return None, (
             jsonify({
@@ -383,6 +386,7 @@ def utc_datetime(value):
     try:
         if isinstance(value, datetime):
             parsed = value
+
         else:
             parsed = datetime.fromisoformat(
                 str(value).replace("Z", "+00:00")
@@ -441,19 +445,8 @@ def normalize_subject(subject):
 
 def normalize_answer_letter(value):
     """
-    Accept:
-        A
-        B
-        C
-        D
-        E
-        Option A
-        Option E
-        (A)
-        [E]
-        A.
-
-    Return an empty string for invalid or missing answers.
+    Accept A-E, Option A, (A), [E], and A.
+    Return an empty string for invalid answers.
     """
 
     value = unicodedata.normalize(
@@ -530,6 +523,7 @@ def public_question(question, reveal_answer=False):
         result["correction_answer"] = normalize_answer_letter(
             question.get("correction_answer")
         )
+
         result["explanation"] = question.get("explanation")
 
     return result
@@ -637,6 +631,128 @@ def premium_student():
 
 
 # ============================================================
+# MISSED QUESTION RETRY VALIDATION
+# ============================================================
+
+def parse_retry_question_ids(data):
+    """
+    Returns:
+        (retry_mode, question_ids, error_response)
+
+    The presence of retry_question_ids activates retry mode.
+    """
+
+    if "retry_question_ids" not in data:
+        return False, [], None
+
+    raw_ids = data.get("retry_question_ids")
+
+    if (
+        not isinstance(raw_ids, list)
+        or not 1 <= len(raw_ids) <= MAX_QUESTIONS
+    ):
+        return True, [], (
+            jsonify({
+                "error": (
+                    "Select between 1 and 100 missed questions "
+                    "to retry."
+                )
+            }),
+            400,
+        )
+
+    question_ids = []
+
+    try:
+        for value in raw_ids:
+            if isinstance(value, bool):
+                raise ValueError
+
+            question_id = int(str(value).strip())
+
+            if question_id <= 0:
+                raise ValueError
+
+            question_ids.append(question_id)
+
+    except (TypeError, ValueError):
+        return True, [], (
+            jsonify({
+                "error": "The missed question selection is invalid."
+            }),
+            400,
+        )
+
+    if len(set(question_ids)) != len(question_ids):
+        return True, [], (
+            jsonify({
+                "error": "Duplicate missed questions were selected."
+            }),
+            400,
+        )
+
+    return True, question_ids, None
+
+
+def verify_retry_question_ownership(student_id, question_ids):
+    """
+    A student can retry only questions that appear in their own
+    active ai_missed_questions records.
+    """
+
+    id_filter = (
+        "in.("
+        + ",".join(str(value) for value in question_ids)
+        + ")"
+    )
+
+    rows, status = db_get_all(
+        "ai_missed_questions",
+        {
+            "select": "question_id",
+            "student_id": f"eq.{student_id}",
+            "question_id": id_filter,
+            "status": "neq.cleared",
+        },
+    )
+
+    if status != 200:
+        return False, (
+            jsonify({
+                "error": (
+                    "Unable to verify your missed questions. "
+                    "Please try again."
+                )
+            }),
+            status,
+        )
+
+    owned_ids = set()
+
+    for row in rows:
+        try:
+            if row.get("question_id") is not None:
+                owned_ids.add(int(row["question_id"]))
+
+        except (TypeError, ValueError):
+            continue
+
+    if owned_ids != set(question_ids):
+        return False, (
+            jsonify({
+                "error": (
+                    "Some selected questions are no longer in "
+                    "your active missed questions list. "
+                    "Refresh the page and try again."
+                )
+            }),
+            403,
+        )
+
+    return True, None
+
+
+# ============================================================
 # START QUIZ
 # ============================================================
 
@@ -654,7 +770,24 @@ def start_quiz():
             "error": "Invalid quiz request."
         }), 400
 
-    subject = str(data.get("subject") or "").strip()
+    # --------------------------------------------------------
+    # DETECT AND VALIDATE RETRY REQUEST
+    # --------------------------------------------------------
+
+    retry_mode, retry_question_ids, retry_error = (
+        parse_retry_question_ids(data)
+    )
+
+    if retry_error:
+        return retry_error
+
+    # --------------------------------------------------------
+    # READ NORMAL QUIZ CONFIGURATION
+    # --------------------------------------------------------
+
+    subject = str(
+        data.get("subject") or ""
+    ).strip()
 
     subjects = data.get("subjects") or []
     allocations = data.get("subject_allocations") or []
@@ -678,6 +811,40 @@ def start_quiz():
     mode = str(
         data.get("mode") or "practice"
     ).strip().lower()
+
+    # --------------------------------------------------------
+    # FORCE RETRY CONFIGURATION AFTER NORMAL CONFIG IS READ
+    # --------------------------------------------------------
+
+    if retry_mode:
+        subject = "Missed Questions"
+        subjects = []
+        allocations = []
+        course_id = None
+        topic = "mixed"
+        exam_title = None
+        exam_date = None
+        exam_purpose = "practice"
+        mode = "practice"
+
+    # --------------------------------------------------------
+    # VERIFY RETRY QUESTION OWNERSHIP
+    # --------------------------------------------------------
+
+    if retry_mode:
+        ownership_valid, ownership_error = (
+            verify_retry_question_ownership(
+                profile["id"],
+                retry_question_ids,
+            )
+        )
+
+        if not ownership_valid:
+            return ownership_error
+
+    # --------------------------------------------------------
+    # VALIDATE EXAM PURPOSE AND MODE
+    # --------------------------------------------------------
 
     if exam_purpose not in {"practice", "my_exam"}:
         return jsonify({
@@ -741,7 +908,12 @@ def start_quiz():
     # EXAM PURPOSE VALIDATION
     # --------------------------------------------------------
 
-    if exam_purpose == "my_exam":
+    if retry_mode:
+        # Retry requests use their verified question IDs.
+        # They do not need normal subject/course validation.
+        pass
+
+    elif exam_purpose == "my_exam":
         if course_id is not None:
             return jsonify({
                 "error": "Choose subjects or a course, not both."
@@ -777,6 +949,11 @@ def start_quiz():
     validated_allocations = []
 
     if allocations:
+        if retry_mode:
+            return jsonify({
+                "error": "Retry quizzes cannot use subject allocations."
+            }), 400
+
         if exam_purpose != "my_exam":
             return jsonify({
                 "error": (
@@ -902,10 +1079,14 @@ def start_quiz():
         count = total_allocated
 
     else:
-        count = parse_positive_int(
-            data.get("question_count"),
-            10,
-            MAX_QUESTIONS,
+        count = (
+            len(retry_question_ids)
+            if retry_mode
+            else parse_positive_int(
+                data.get("question_count"),
+                10,
+                MAX_QUESTIONS,
+            )
         )
 
     # --------------------------------------------------------
@@ -985,18 +1166,30 @@ def start_quiz():
             "question_text,option_a,option_b,option_c,option_d,"
             "option_e,correction_answer,explanation,image_url"
         ),
-        "is_active": "eq.true",
     }
 
-    if course_id is not None:
-        params["course_id"] = f"eq.{course_id}"
-
-    elif exam_purpose == "my_exam":
-        params["course_id"] = "is.null"
+    if retry_mode:
+        # Retry the exact selected questions.
+        # Do not filter by is_active because a previously
+        # missed question may no longer be active in the bank.
+        params["id"] = (
+            "in.("
+            + ",".join(str(value) for value in retry_question_ids)
+            + ")"
+        )
 
     else:
-        params["subject"] = f"eq.{subject}"
-        params["course_id"] = "is.null"
+        params["is_active"] = "eq.true"
+
+        if course_id is not None:
+            params["course_id"] = f"eq.{course_id}"
+
+        elif exam_purpose == "my_exam":
+            params["course_id"] = "is.null"
+
+        else:
+            params["subject"] = f"eq.{subject}"
+            params["course_id"] = "is.null"
 
     questions, status = db_get_all(
         "questions",
@@ -1026,7 +1219,39 @@ def start_quiz():
 
     selected_questions = []
 
-    if validated_allocations:
+    if retry_mode:
+        question_map = {}
+
+        for question in questions:
+            try:
+                question_map[int(question["id"])] = question
+
+            except (KeyError, TypeError, ValueError):
+                continue
+
+        missing_ids = [
+            question_id
+            for question_id in retry_question_ids
+            if question_id not in question_map
+        ]
+
+        if missing_ids:
+            return jsonify({
+                "error": (
+                    "Some selected missed questions are no longer "
+                    "available or contain incomplete answer data. "
+                    "Refresh your missed questions list."
+                ),
+                "unavailable_question_ids": missing_ids,
+            }), 400
+
+        # Preserve the exact order selected by the student.
+        selected_questions = [
+            question_map[question_id]
+            for question_id in retry_question_ids
+        ]
+
+    elif validated_allocations:
         for allocation in validated_allocations:
             allocation_subject = normalize_subject(
                 allocation["subject"]
@@ -1130,7 +1355,10 @@ def start_quiz():
             "error": "No questions could be selected."
         }), 400
 
-    random.shuffle(selected_questions)
+    # Normal quizzes are shuffled.
+    # Retry quizzes preserve the student's chosen order.
+    if not retry_mode:
+        random.shuffle(selected_questions)
 
     # --------------------------------------------------------
     # VALIDATE SELECTED QUESTION IDS

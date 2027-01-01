@@ -441,7 +441,13 @@ export default function PremiumQuiz() {
 
   const routeConfig = location.state || {};
 
-  const routeConfigMatchesSaved =
+  const isRetryRoute =
+  Array.isArray(routeConfig.retryQuestionIds) &&
+  routeConfig.retryQuestionIds.length > 0;
+
+const routeConfigMatchesSaved =
+  !isRetryRoute &&
+  (
     !Object.keys(routeConfig).length ||
     (
       storedAtMount?.config &&
@@ -455,7 +461,8 @@ export default function PremiumQuiz() {
             storedAtMount.config.exam_title ??
             ""
         )
-    );
+    )
+  );
 
   const initialSavedAttempt =
     isValidStoredAttempt(storedAtMount) &&
@@ -556,7 +563,17 @@ const examEnvironment = useMemo(
 
   const isMyExam = examPurpose === "my_exam";
   const isExamMode = /exam|examination|test/i.test(mode);
-  const requestedCount = questionCount;
+  const retryQuestionIds = Array.isArray(
+  config.retryQuestionIds
+)
+  ? config.retryQuestionIds
+  : [];
+
+const isRetryQuiz = retryQuestionIds.length > 0;
+
+const requestedCount = isRetryQuiz
+  ? retryQuestionIds.length
+  : questionCount;
 
   /*
     RESTORED SESSION STATE
@@ -831,386 +848,421 @@ const examEnvironment = useMemo(
     LOAD OR RESTORE QUESTIONS
   */
 
-  const loadQuestions = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    setSaveMessage("");
+  
+const loadQuestions = useCallback(async () => {
+  setLoading(true);
+  setError("");
+  setSaveMessage("");
 
-    try {
-      if (requestedDuration > MAX_DURATION_MINUTES) {
+  try {
+    if (requestedDuration > MAX_DURATION_MINUTES) {
+      throw new Error(
+        `The maximum supported examination duration is ${MAX_DURATION_MINUTES} minutes. Please adjust your exam settings.`
+      );
+    }
+
+    const {
+      data: { session },
+      error: sessionError,
+    } = await supabase.auth.getSession();
+
+    if (sessionError) throw sessionError;
+
+    if (!session?.access_token) {
+      throw new Error(
+        "Please sign in before starting your premium quiz."
+      );
+    }
+
+    const token = session.access_token;
+    setAccessToken(token);
+
+    /*
+      Restore a valid saved session.
+      Retry routes must always start their selected questions.
+    */
+
+    if (restoredSessionRef.current && initialSavedAttempt) {
+      restoredSessionRef.current = false;
+
+      const restoredDeadline =
+        Number(initialSavedAttempt.deadlineAt) || 0;
+
+      if (restoredDeadline && isExamMode) {
+        const remaining = Math.max(
+          0,
+          Math.ceil(
+            (restoredDeadline - Date.now()) / 1000
+          )
+        );
+
+        setTimeLeft(remaining);
+      }
+
+      setSessionToken(initialSavedAttempt.sessionToken);
+
+      setSaveMessage(
+        "Your previous quiz session has been restored."
+      );
+
+      return;
+    }
+
+    /*
+      Normal subject/course validation.
+      Retry quizzes do not require a subject selection.
+    */
+
+    if (
+      !isRetryQuiz &&
+      (courseId == null || courseId === "") &&
+      (!subject || subject === "All Subjects")
+    ) {
+      throw new Error(
+        "Please select a specific subject or course before starting Premium Quiz."
+      );
+    }
+
+    /*
+      My Exam validation.
+    */
+
+    if (!isRetryQuiz && isMyExam && subjects.length === 0) {
+      throw new Error(
+        "Please select at least one subject for My Exam."
+      );
+    }
+
+    if (
+      !isRetryQuiz &&
+      isMyExam &&
+      subjectAllocations.length === 0
+    ) {
+      throw new Error(
+        "Your subject allocations are missing. Please return to My Exam setup and configure your subjects again."
+      );
+    }
+
+    if (!isRetryQuiz && isMyExam) {
+      const allocationTotal = subjectAllocations.reduce(
+        (total, allocation) =>
+          total + Number(allocation.question_count || 0),
+        0
+      );
+
+      if (allocationTotal !== requestedCount) {
         throw new Error(
-          `The maximum supported examination duration is ${MAX_DURATION_MINUTES} minutes. Please adjust your exam settings.`
+          `Your subject allocations add up to ${allocationTotal} questions, but your examination requires ${requestedCount}. Please review your exam setup.`
         );
       }
+    }
 
-      const {
-        data: { session },
-        error: sessionError,
-      } = await supabase.auth.getSession();
+    if (
+      !isRetryQuiz &&
+      isMyExam &&
+      subjects.some(
+        (item) =>
+          typeof item !== "string" ||
+          !item.trim()
+      )
+    ) {
+      throw new Error(
+        "One or more selected subjects are invalid. Please update your exam settings."
+      );
+    }
 
-      if (sessionError) throw sessionError;
+    /*
+      Create a fresh attempt.
+    */
 
-      if (!session?.access_token) {
-        throw new Error(
-          "Please sign in before starting your premium quiz."
-        );
-      }
+    clearStoredAttempt();
 
-      const token = session.access_token;
-      setAccessToken(token);
+    const result = await apiRequest(
+      "/api/premium-quiz/start",
+      token,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          retry_question_ids: isRetryQuiz
+            ? retryQuestionIds
+            : undefined,
 
-      /*
-        If a valid saved session exists, restore it.
-        Do not call /start again.
-      */
+          subject: isRetryQuiz
+            ? "Missed Questions"
+            : courseId != null && courseId !== ""
+              ? null
+              : subject,
 
-      if (
-        restoredSessionRef.current &&
-        initialSavedAttempt
-      ) {
-        restoredSessionRef.current = false;
+          subjects:
+            !isRetryQuiz && isMyExam
+              ? subjects
+              : [],
 
-        const restoredDeadline =
-          Number(initialSavedAttempt.deadlineAt) || 0;
-
-        if (restoredDeadline && isExamMode) {
-          const remaining = Math.max(
-            0,
-            Math.ceil(
-              (restoredDeadline - Date.now()) / 1000
-            )
-          );
-
-          setTimeLeft(remaining);
-        }
-
-        setSessionToken(
-          initialSavedAttempt.sessionToken
-        );
-
-        setSaveMessage(
-          "Your previous quiz session has been restored."
-        );
-
-        return;
-      }
-
-      if (
-        (courseId == null || courseId === "") &&
-        (!subject || subject === "All Subjects")
-      ) {
-        throw new Error(
-          "Please select a specific subject or course before starting Premium Quiz."
-        );
-      }
-
-      if (isMyExam && subjects.length === 0) {
-        throw new Error(
-          "Please select at least one subject for My Exam."
-        );
-      }
-
-      if (
-        isMyExam &&
-        subjectAllocations.length === 0
-      ) {
-        throw new Error(
-          "Your subject allocations are missing. Please return to My Exam setup and configure your subjects again."
-        );
-      }
-
-      if (isMyExam) {
-        const allocationTotal = subjectAllocations.reduce(
-          (total, allocation) =>
-            total + Number(allocation.question_count || 0),
-          0
-        );
-
-        if (allocationTotal !== requestedCount) {
-          throw new Error(
-            `Your subject allocations add up to ${allocationTotal} questions, but your examination requires ${requestedCount}. Please review your exam setup.`
-          );
-        }
-      }
-
-      if (
-        isMyExam &&
-        subjects.some(
-          (item) =>
-            typeof item !== "string" ||
-            !item.trim()
-        )
-      ) {
-        throw new Error(
-          "One or more selected subjects are invalid. Please update your exam settings."
-        );
-      }
-
-      /*
-        A fresh attempt is being created. Remove any
-        previous attempt before making the request.
-      */
-
-      clearStoredAttempt();
-
-      const result = await apiRequest(
-        "/api/premium-quiz/start",
-        token,
-        {
-          method: "POST",
-          body: JSON.stringify({
-            subject:
-              courseId != null && courseId !== ""
-                ? null
-                : subject,
-
-            subjects: isMyExam ? subjects : [],
-
-            subject_allocations: isMyExam
+          subject_allocations:
+            !isRetryQuiz && isMyExam
               ? subjectAllocations
               : [],
 
-            course_id:
-              courseId != null && courseId !== ""
-                ? Number(courseId)
-                : null,
+          course_id: isRetryQuiz
+            ? null
+            : courseId != null && courseId !== ""
+              ? Number(courseId)
+              : null,
 
-            topic: topic || "mixed",
+          topic: isRetryQuiz
+            ? "mixed"
+            : topic || "mixed",
 
-            exam_purpose: isMyExam
+          exam_purpose:
+            !isRetryQuiz && isMyExam
               ? "my_exam"
               : "practice",
 
-            exam_title: isMyExam
+          exam_title:
+            !isRetryQuiz && isMyExam
               ? examTitle || null
               : null,
 
-            exam_date: isMyExam
+          exam_date:
+            !isRetryQuiz && isMyExam
               ? examDate || null
               : null,
 
-            target_score: isMyExam
+          target_score:
+            !isRetryQuiz && isMyExam
               ? targetScore
               : null,
 
-            mode: isExamMode
+          mode:
+            !isRetryQuiz && isExamMode
               ? "examination"
               : "practice",
 
-            question_count: requestedCount,
+          question_count: requestedCount,
 
-            duration_minutes: durationMinutes,
+          duration_minutes: durationMinutes,
 
-            time_per_question: Math.max(
-              1,
-              Math.round(
-                (durationMinutes * 60) / requestedCount
-              )
-            ),
+          time_per_question: Math.max(
+            1,
+            Math.round(
+              (durationMinutes * 60) / requestedCount
+            )
+          ),
 
-            exam_environment: isMyExam
+          exam_environment:
+            !isRetryQuiz && isMyExam
               ? examEnvironment
               : {},
-          }),
-        }
+        }),
+      }
+    );
+
+    if (
+      !Array.isArray(result.questions) ||
+      result.questions.length === 0
+    ) {
+      throw new Error(
+        "No questions were returned for this quiz. Check that your selected subjects have available questions."
       );
-
-      if (
-        !Array.isArray(result.questions) ||
-        result.questions.length === 0
-      ) {
-        throw new Error(
-          "No questions were returned for this quiz. Check that your selected subjects have available questions."
-        );
-      }
-
-      if (!result.session_token) {
-        throw new Error(
-          "The server did not create a valid quiz session."
-        );
-      }
-
-      /*
-        Verify that the server respected the individual
-        subject allocations.
-      */
-
-      if (isMyExam) {
-        console.log(
-          "========== MY EXAM DIAGNOSTICS =========="
-        );
-
-        console.log(
-          "EXPECTED SUBJECT ALLOCATIONS:",
-          subjectAllocations
-        );
-
-        console.log(
-          "SUBJECTS RECEIVED FROM BACKEND:",
-          result.questions.map((question) => ({
-            id: question.id,
-            subject: question.subject,
-          }))
-        );
-
-        const actualCounts = result.questions.reduce(
-          (counts, question) => {
-            const key = normalizeText(
-              displaySubject(question.subject)
-            );
-
-            counts[key] = (counts[key] || 0) + 1;
-
-            return counts;
-          },
-          {}
-        );
-
-        console.log(
-          "ACTUAL SUBJECT COUNTS:",
-          actualCounts
-        );
-
-        const allocationErrors = subjectAllocations
-          .filter((allocation) => {
-            const key = normalizeText(
-              displaySubject(allocation.subject)
-            );
-
-            return (
-              (actualCounts[key] || 0) !==
-              Number(allocation.question_count)
-            );
-          })
-          .map((allocation) => {
-            const key = normalizeText(
-              displaySubject(allocation.subject)
-            );
-
-            return `${displaySubject(
-              allocation.subject
-            )}: expected ${Number(
-              allocation.question_count
-            )}, received ${actualCounts[key] || 0}`;
-          });
-
-        console.log(
-          "ALLOCATION ERRORS:",
-          allocationErrors
-        );
-
-        console.log(
-          "========================================"
-        );
-
-        if (allocationErrors.length > 0) {
-          throw new Error(
-            `Your examination questions do not match your subject allocations:\n${allocationErrors.join("\n")}. Please try again.`
-          );
-        }
-      }
-
-      const questionIds = result.questions.map(
-        (question) => question.id
-      );
-
-      if (
-        questionIds.some(
-          (id) =>
-            id === undefined ||
-            id === null ||
-            !Number.isInteger(Number(id)) ||
-            Number(id) <= 0
-        )
-      ) {
-        throw new Error(
-          "The server returned questions with invalid IDs."
-        );
-      }
-
-      if (
-        new Set(questionIds.map(String)).size !==
-        questionIds.length
-      ) {
-        throw new Error(
-          "The server returned duplicate questions. Please try again."
-        );
-      }
-
-      if (result.questions.length > MAX_QUESTIONS) {
-        throw new Error(
-          "The server returned too many questions for one examination."
-        );
-      }
-
-      const durationSeconds =
-        Number(result.duration_seconds) ||
-        durationMinutes * 60;
-
-      setSessionToken(result.session_token);
-      setServerResult(null);
-
-      setQuestions(result.questions);
-      setAnswers({});
-      setMarked([]);
-      setCurrentIndex(0);
-
-      setTimeLeft(durationSeconds);
-
-      setDeadlineAt(
-        isExamMode
-          ? Date.now() + durationSeconds * 1000
-          : 0
-      );
-
-      setElapsedSeconds(0);
-
-      setSubmitted(false);
-      setSubmitting(false);
-
-      setSaveMessage("");
-
-      setShowSubmitModal(false);
-      setShowQuitModal(false);
-
-      setCalculatorValue("");
-      setCalculatorResult("");
-
-      setActiveSubject(
-        isMyExam && result.questions[0]?.subject
-          ? normalizeText(
-              displaySubject(result.questions[0].subject)
-            )
-          : ""
-      );
-
-      savedRef.current = false;
-    } catch (loadError) {
-      setError(
-        loadError?.message ||
-          "We could not load your questions."
-      );
-    } finally {
-      setLoading(false);
     }
-  }, [
-    requestedDuration,
-    courseId,
-    subject,
-    subjects,
-    subjectAllocations,
-    topic,
-    requestedCount,
-    isExamMode,
-    isMyExam,
-    examTitle,
-    examDate,
-    durationMinutes,
-    targetScore,
-    examEnvironment,
-    initialSavedAttempt,
-  ]);
 
+    if (!result.session_token) {
+      throw new Error(
+        "The server did not create a valid quiz session."
+      );
+    }
+
+    /*
+      Verify My Exam subject allocations.
+    */
+
+    if (!isRetryQuiz && isMyExam) {
+      console.log(
+        "========== MY EXAM DIAGNOSTICS =========="
+      );
+
+      console.log(
+        "EXPECTED SUBJECT ALLOCATIONS:",
+        subjectAllocations
+      );
+
+      console.log(
+        "SUBJECTS RECEIVED FROM BACKEND:",
+        result.questions.map((question) => ({
+          id: question.id,
+          subject: question.subject,
+        }))
+      );
+
+      const actualCounts = result.questions.reduce(
+        (counts, question) => {
+          const key = normalizeText(
+            displaySubject(question.subject)
+          );
+
+          counts[key] = (counts[key] || 0) + 1;
+
+          return counts;
+        },
+        {}
+      );
+
+      console.log(
+        "ACTUAL SUBJECT COUNTS:",
+        actualCounts
+      );
+
+      const allocationErrors = subjectAllocations
+        .filter((allocation) => {
+          const key = normalizeText(
+            displaySubject(allocation.subject)
+          );
+
+          return (
+            (actualCounts[key] || 0) !==
+            Number(allocation.question_count)
+          );
+        })
+        .map((allocation) => {
+          const key = normalizeText(
+            displaySubject(allocation.subject)
+          );
+
+          return `${displaySubject(
+            allocation.subject
+          )}: expected ${Number(
+            allocation.question_count
+          )}, received ${actualCounts[key] || 0}`;
+        });
+
+      console.log(
+        "ALLOCATION ERRORS:",
+        allocationErrors
+      );
+
+      console.log(
+        "========================================"
+      );
+
+      if (allocationErrors.length > 0) {
+        throw new Error(
+          `Your examination questions do not match your subject allocations:\n${allocationErrors.join("\n")}. Please try again.`
+        );
+      }
+    }
+
+    /*
+      Validate returned question IDs.
+    */
+
+    const questionIds = result.questions.map(
+      (question) => question.id
+    );
+
+    if (
+      questionIds.some(
+        (id) =>
+          id === undefined ||
+          id === null ||
+          !Number.isInteger(Number(id)) ||
+          Number(id) <= 0
+      )
+    ) {
+      throw new Error(
+        "The server returned questions with invalid IDs."
+      );
+    }
+
+    if (
+      new Set(questionIds.map(String)).size !==
+      questionIds.length
+    ) {
+      throw new Error(
+        "The server returned duplicate questions. Please try again."
+      );
+    }
+
+    if (result.questions.length > MAX_QUESTIONS) {
+      throw new Error(
+        "The server returned too many questions for one examination."
+      );
+    }
+
+    /*
+      Initialize the quiz.
+    */
+
+    const durationSeconds =
+      Number(result.duration_seconds) ||
+      durationMinutes * 60;
+
+    setSessionToken(result.session_token);
+    setServerResult(null);
+
+    setQuestions(result.questions);
+    setAnswers({});
+    setMarked([]);
+    setCurrentIndex(0);
+
+    setTimeLeft(durationSeconds);
+
+    setDeadlineAt(
+      isExamMode
+        ? Date.now() + durationSeconds * 1000
+        : 0
+    );
+
+    setElapsedSeconds(0);
+
+    setSubmitted(false);
+    setSubmitting(false);
+
+    setSaveMessage("");
+
+    setShowSubmitModal(false);
+    setShowQuitModal(false);
+
+    setCalculatorValue("");
+    setCalculatorResult("");
+
+    setActiveSubject(
+      !isRetryQuiz &&
+      isMyExam &&
+      result.questions[0]?.subject
+        ? normalizeText(
+            displaySubject(result.questions[0].subject)
+          )
+        : ""
+    );
+
+    savedRef.current = false;
+  } catch (loadError) {
+    setError(
+      loadError?.message ||
+        "We could not load your questions."
+    );
+  } finally {
+    setLoading(false);
+  }
+}, [
+  requestedDuration,
+  courseId,
+  subject,
+  subjects,
+  subjectAllocations,
+  topic,
+  requestedCount,
+  isExamMode,
+  isMyExam,
+  examTitle,
+  examDate,
+  durationMinutes,
+  targetScore,
+  examEnvironment,
+  retryQuestionIds,
+  isRetryQuiz,
+  initialSavedAttempt,
+]);
 
   
 

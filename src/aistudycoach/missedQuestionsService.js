@@ -7,6 +7,7 @@ export async function getMissedQuestions() {
   const { data, error } = await supabase
     .from("ai_missed_questions")
     .select("*")
+    .neq("status", "cleared")
     .order("last_missed_at", { ascending: false });
 
   if (error) {
@@ -60,4 +61,22 @@ export async function updateMissedQuestionStatus(id, status) {
   }
 
   return data;
+}
+
+export async function clearMissedQuestions() {
+  const { data, error } = await supabase
+    .from("ai_missed_questions")
+    .update({
+      status: "cleared",
+      updated_at: new Date().toISOString(),
+    })
+    .neq("status", "cleared")
+    .select("id");
+
+  if (error) {
+    console.error("Error clearing missed questions:", error);
+    throw error;
+  }
+
+  return data || [];
 }

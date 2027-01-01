@@ -1,10 +1,12 @@
 
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 import {
   getMissedQuestions,
   getOriginalQuestion,
   updateMissedQuestionStatus,
+  clearMissedQuestions,
 } from "./missedQuestionsService";
 
 import AITutor from "./tutor/AITutor";
@@ -12,13 +14,14 @@ import MathText from "../components/MathText";
 
 import "./MissedQuestions.css";
 
-const LETTERS = ["A", "B", "C", "D"];
+const LETTERS = ["A", "B", "C", "D", "E"];
+const RETRY_BATCH_OPTIONS = [10, 20, 30, 50, 100];
 
 function getAnswerLetter(answer) {
-  const value = String(answer || "").trim();
-  const match = value.match(/\b([A-D])\b/i);
+  const value = String(answer || "").trim().toUpperCase();
+  const match = value.match(/\b([A-E])\b/);
 
-  return match ? match[1].toUpperCase() : value;
+  return match ? match[1] : value;
 }
 
 function getOptionText(question, answer) {
@@ -30,12 +33,23 @@ function getOptionText(question, answer) {
 
   const option = question?.[`option_${letter.toLowerCase()}`];
 
-  return option
-    ? `${letter}. ${option}`
-    : letter;
+  return option ? `${letter}. ${option}` : letter;
+}
+
+function shuffleArray(items) {
+  const result = [...items];
+
+  for (let i = result.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+
+  return result;
 }
 
 export default function MissedQuestions() {
+  const navigate = useNavigate();
+
   const [questions, setQuestions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -48,15 +62,26 @@ export default function MissedQuestions() {
 
   const [selectedQuestion, setSelectedQuestion] = useState(null);
 
+  const [showClearConfirmation, setShowClearConfirmation] =
+    useState(false);
+
+  const [clearing, setClearing] = useState(false);
+  const [clearMessage, setClearMessage] = useState("");
+
+  const [retrySubject, setRetrySubject] = useState("All Subjects");
+  const [retryBatchSize, setRetryBatchSize] = useState("10");
+  const [startingRetry, setStartingRetry] = useState(false);
+
   async function loadQuestions() {
     try {
       setLoading(true);
       setError("");
 
       const data = await getMissedQuestions();
-      setQuestions(data);
+      setQuestions(Array.isArray(data) ? data : []);
     } catch (err) {
       console.error("Missed questions loading error:", err);
+
       setError(
         "We couldn't load your missed questions. Please check your connection and try again."
       );
@@ -68,9 +93,6 @@ export default function MissedQuestions() {
   useEffect(() => {
     loadQuestions();
   }, []);
-
-
-
 
   async function retryOriginalQuestion(question) {
     try {
@@ -106,8 +128,6 @@ export default function MissedQuestions() {
     }
   }
 
-
-
   async function toggleQuestion(question) {
     if (expandedQuestion === question.id) {
       setExpandedQuestion(null);
@@ -120,40 +140,7 @@ export default function MissedQuestions() {
       return;
     }
 
-    try {
-      setQuestionLoading((previous) => ({
-        ...previous,
-        [question.id]: true,
-      }));
-
-      setQuestionErrors((previous) => ({
-        ...previous,
-        [question.id]: "",
-      }));
-
-      const original = await getOriginalQuestion(
-        question.question_id
-      );
-
-      setOriginalQuestions((previous) => ({
-        ...previous,
-        [question.id]: original,
-      }));
-    } catch (err) {
-      console.error("Original question loading error:", err);
-
-      setQuestionErrors((previous) => ({
-        ...previous,
-        [question.id]:
-          err.message ||
-          "Unable to load the original question.",
-      }));
-    } finally {
-      setQuestionLoading((previous) => ({
-        ...previous,
-        [question.id]: false,
-      }));
-    }
+    await retryOriginalQuestion(question);
   }
 
   async function changeStatus(id, status) {
@@ -161,10 +148,7 @@ export default function MissedQuestions() {
       setUpdating(id);
       setError("");
 
-      const updated = await updateMissedQuestionStatus(
-        id,
-        status
-      );
+      const updated = await updateMissedQuestionStatus(id, status);
 
       setQuestions((previous) =>
         previous.map((question) =>
@@ -182,17 +166,160 @@ export default function MissedQuestions() {
     }
   }
 
-  const pendingCount = questions.filter(
-    (q) => q.status === "pending"
+  async function handleClearAndRestart() {
+    try {
+      setClearing(true);
+      setError("");
+      setClearMessage("");
+
+      const cleared = await clearMissedQuestions();
+      const clearedIds = new Set(
+        cleared.map((item) => String(item.id))
+      );
+
+      setQuestions((previous) =>
+        previous.filter(
+          (question) => !clearedIds.has(String(question.id))
+        )
+      );
+
+      setExpandedQuestion(null);
+      setOriginalQuestions({});
+      setQuestionErrors({});
+      setQuestionLoading({});
+      setShowClearConfirmation(false);
+
+      setClearMessage(
+        "Your review list has been cleared. You can start fresh!"
+      );
+    } catch (err) {
+      console.error("Clear missed questions error:", err);
+
+      setError(
+        "We couldn't clear your review list. Please try again."
+      );
+    } finally {
+      setClearing(false);
+    }
+  }
+
+  const activeQuestions = questions.filter(
+    (question) => question.status !== "cleared"
+  );
+
+  const subjectOptions = [
+    "All Subjects",
+    ...new Set(
+      activeQuestions
+        .map((question) => question.subject)
+        .filter(Boolean)
+        .sort((a, b) => a.localeCompare(b))
+    ),
+  ];
+
+  const retryCandidates = activeQuestions.filter((question) => {
+    if (retrySubject === "All Subjects") {
+      return true;
+    }
+
+    return question.subject === retrySubject;
+  });
+
+  const pendingCount = activeQuestions.filter(
+    (question) => question.status === "pending"
   ).length;
 
-  const learningCount = questions.filter(
-    (q) => q.status === "learning"
+  const learningCount = activeQuestions.filter(
+    (question) => question.status === "learning"
   ).length;
 
-  const masteredCount = questions.filter(
-    (q) => q.status === "mastered"
+  const masteredCount = activeQuestions.filter(
+    (question) => question.status === "mastered"
   ).length;
+
+  function handleRetryQuestions() {
+    if (startingRetry) return;
+
+    const batchSize = Math.min(
+      Number(retryBatchSize) || 10,
+      100
+    );
+
+    const eligibleQuestions = retryCandidates.filter(
+      (question) => {
+        const questionId = Number(question.question_id);
+
+        return (
+          Number.isInteger(questionId) &&
+          questionId > 0
+        );
+      }
+    );
+
+    if (!eligibleQuestions.length) {
+      setError(
+        "There are no valid missed questions available for this selection."
+      );
+      return;
+    }
+
+    const selectedQuestions = shuffleArray(
+      eligibleQuestions
+    ).slice(0, batchSize);
+
+    const retryQuestionIds = [
+      ...new Set(
+        selectedQuestions.map((question) =>
+          Number(question.question_id)
+        )
+      ),
+    ];
+
+    if (!retryQuestionIds.length) {
+      setError("No questions could be selected for retry.");
+      return;
+    }
+
+    setStartingRetry(true);
+    setError("");
+
+    const timePerQuestion = 45;
+
+    const durationMinutes = Math.min(
+      180,
+      Math.max(
+        10,
+        Math.ceil(
+          (retryQuestionIds.length * timePerQuestion) / 60
+        ) + 5
+      )
+    );
+
+    navigate("/premium-quiz", {
+      state: {
+        retryQuestionIds,
+
+        examPurpose: "practice",
+        exam_purpose: "practice",
+
+        subject: "Missed Questions",
+        courseId: null,
+        course_id: null,
+
+        topic: "mixed",
+        questionCount: retryQuestionIds.length,
+        question_count: retryQuestionIds.length,
+
+        mode: "Practice Mode",
+        durationMinutes,
+        duration_minutes: durationMinutes,
+        timePerQuestion,
+        time_per_question: timePerQuestion,
+
+        learningRoute: "secondary",
+      },
+    });
+  }
 
   if (loading) {
     return (
@@ -218,9 +345,7 @@ export default function MissedQuestions() {
   return (
     <main className="mq-page">
       <header className="mq-header">
-        <span className="mq-eyebrow">
-          AI STUDY COACH
-        </span>
+        <span className="mq-eyebrow">AI STUDY COACH</span>
 
         <h1>My Missed Questions</h1>
 
@@ -234,7 +359,7 @@ export default function MissedQuestions() {
       <section className="mq-stats">
         <div className="mq-stat-card">
           <span>Total Missed</span>
-          <strong>{questions.length}</strong>
+          <strong>{activeQuestions.length}</strong>
         </div>
 
         <div className="mq-stat-card">
@@ -257,29 +382,179 @@ export default function MissedQuestions() {
         <div className="mq-error">
           <span>{error}</span>
 
-          <button
-            type="button"
-            onClick={loadQuestions}
-          >
+          <button type="button" onClick={loadQuestions}>
             Retry
           </button>
         </div>
       )}
 
-      {questions.length === 0 ? (
+      {clearMessage && (
+        <div className="mq-success">
+          {clearMessage}
+        </div>
+      )}
+
+      {activeQuestions.length > 0 && (
+        <section className="mq-restart-section">
+          <div>
+            <h2>Retry your missed questions</h2>
+
+            <p>
+              You have {activeQuestions.length} questions to review.
+              Choose a subject and a manageable batch. You don't
+              have to complete everything at once.
+            </p>
+
+            <div className="mq-retry-controls">
+              <label>
+                Subject
+
+                <select
+                  value={retrySubject}
+                  onChange={(event) =>
+                    setRetrySubject(event.target.value)
+                  }
+                  disabled={startingRetry}
+                >
+                  {subjectOptions.map((subject) => (
+                    <option key={subject} value={subject}>
+                      {subject}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label>
+                Questions per retry
+
+                <select
+                  value={retryBatchSize}
+                  onChange={(event) =>
+                    setRetryBatchSize(event.target.value)
+                  }
+                  disabled={startingRetry}
+                >
+                  {RETRY_BATCH_OPTIONS.map((count) => (
+                    <option key={count} value={count}>
+                      {count} questions
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+
+            <p className="mq-retry-available">
+              {retryCandidates.length} questions available
+              for this selection.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            className="mq-retry-btn"
+            onClick={handleRetryQuestions}
+            disabled={
+              startingRetry || retryCandidates.length === 0
+            }
+          >
+            {startingRetry
+              ? "Preparing your quiz..."
+              : `Retry ${Math.min(
+                  Number(retryBatchSize) || 10,
+                  retryCandidates.length
+                )} Questions`}
+          </button>
+        </section>
+      )}
+
+      {activeQuestions.length > 0 && (
+        <section className="mq-restart-section">
+          <div>
+            <h2>Ready for a fresh start?</h2>
+
+            <p>
+              You can clear your active review list and build
+              a fresh collection as you practise.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            className="mq-clear-btn"
+            onClick={() => setShowClearConfirmation(true)}
+            disabled={clearing}
+          >
+            Clear and Restart
+          </button>
+        </section>
+      )}
+
+      {showClearConfirmation && (
+        <div
+          className="mq-confirm-overlay"
+          role="presentation"
+        >
+          <section
+            className="mq-confirm-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="mq-confirm-title"
+          >
+            <h2 id="mq-confirm-title">
+              Start with a clean review list?
+            </h2>
+
+            <p>
+              This will remove all {activeQuestions.length} questions
+              from your active review list.
+            </p>
+
+            <p>
+              Your quiz attempts, scores and performance history
+              will remain safe and unchanged. If you miss these
+              questions again in a future quiz, they will appear
+              here again.
+            </p>
+
+            <div className="mq-confirm-actions">
+              <button
+                type="button"
+                onClick={() => setShowClearConfirmation(false)}
+                disabled={clearing}
+              >
+                Keep my questions
+              </button>
+
+              <button
+                type="button"
+                className="mq-confirm-clear"
+                onClick={handleClearAndRestart}
+                disabled={clearing}
+              >
+                {clearing
+                  ? "Clearing..."
+                  : "Yes, clear and restart"}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {activeQuestions.length === 0 ? (
         <section className="mq-empty">
           <div className="mq-empty-icon">🎯</div>
 
-          <h2>No missed questions yet!</h2>
+          <h2>No active missed questions!</h2>
 
           <p>
-            Questions you answer incorrectly will appear
-            here so you can review and master them.
+            Your review space is clear. Start another quiz
+            and any questions you answer incorrectly will
+            appear here again.
           </p>
         </section>
       ) : (
         <section className="mq-question-list">
-          {questions.map((question) => {
+          {activeQuestions.map((question) => {
             const original = originalQuestions[question.id];
 
             const isExpanded =
@@ -312,7 +587,7 @@ export default function MissedQuestions() {
                   </div>
 
                   <span
-                    className={`mq-status ${question.status}`}
+                    className={`mq-status ${question.status || "pending"}`}
                   >
                     {question.status || "pending"}
                   </span>
@@ -333,6 +608,7 @@ export default function MissedQuestions() {
                 <div className="mq-answer-summary">
                   <div className="mq-answer wrong">
                     <span>Your answer</span>
+
                     <strong>
                       {getOptionText(
                         original,
@@ -343,6 +619,7 @@ export default function MissedQuestions() {
 
                   <div className="mq-answer correct">
                     <span>Correct answer</span>
+
                     <strong>
                       {getOptionText(
                         original,
@@ -363,9 +640,7 @@ export default function MissedQuestions() {
                     ? "Hide full question"
                     : "View full question and options"}
 
-                  <span>
-                    {isExpanded ? "−" : "+"}
-                  </span>
+                  <span>{isExpanded ? "−" : "+"}</span>
                 </button>
 
                 {isExpanded && (
@@ -373,22 +648,20 @@ export default function MissedQuestions() {
                     {questionLoading[question.id] ? (
                       <div className="mq-review-loading">
                         <div className="mq-spinner" />
-                        <p>
-                          Retrieving original question...
-                        </p>
+                        <p>Retrieving original question...</p>
                       </div>
                     ) : questionErrors[question.id] ? (
                       <div className="mq-review-error">
-                        <p>
-                          {questionErrors[question.id]}
-                        </p>
+                        <p>{questionErrors[question.id]}</p>
 
                         <button
-  type="button"
-  onClick={() => retryOriginalQuestion(question)}
->
-  Please try again
-</button>
+                          type="button"
+                          onClick={() =>
+                            retryOriginalQuestion(question)
+                          }
+                        >
+                          Please try again
+                        </button>
                       </div>
                     ) : original ? (
                       <>
@@ -507,8 +780,7 @@ export default function MissedQuestions() {
                                 question.question_text,
                               selected_answer:
                                 question.selected_answer,
-                              correct_answer:
-                                correctLetter,
+                              correct_answer: correctLetter,
                               explanation:
                                 original.explanation ||
                                 question.explanation,
@@ -535,10 +807,7 @@ export default function MissedQuestions() {
                       type="button"
                       disabled={updating === question.id}
                       onClick={() =>
-                        changeStatus(
-                          question.id,
-                          "learning"
-                        )
+                        changeStatus(question.id, "learning")
                       }
                     >
                       Learning
@@ -548,10 +817,7 @@ export default function MissedQuestions() {
                       type="button"
                       disabled={updating === question.id}
                       onClick={() =>
-                        changeStatus(
-                          question.id,
-                          "mastered"
-                        )
+                        changeStatus(question.id, "mastered")
                       }
                     >
                       Mark mastered
@@ -562,10 +828,7 @@ export default function MissedQuestions() {
                         type="button"
                         disabled={updating === question.id}
                         onClick={() =>
-                          changeStatus(
-                            question.id,
-                            "pending"
-                          )
+                          changeStatus(question.id, "pending")
                         }
                       >
                         Reset
