@@ -1611,13 +1611,64 @@ const goToQuestion = (index) => {
         }
 
         setServerResult(result);
-        setSubmitted(true);
+setSubmitted(true);
+
+const successMessage =
+  reason === "timeout"
+    ? "Time is up! Your examination has been submitted successfully."
+    : "Your examination has been submitted and your result has been saved.";
+
+if (isRetryQuiz) {
+  const correctlyAnsweredIds = [
+    ...new Set(
+      result.review
+        .filter((item) => item.is_correct === true)
+        .map((item) => Number(item.question_id))
+        .filter(
+          (id) => Number.isInteger(id) && id > 0
+        )
+    ),
+  ];
+
+  if (correctlyAnsweredIds.length > 0) {
+    try {
+      const { error: missedUpdateError } = await supabase
+        .from("ai_missed_questions")
+        .update({
+          status: "cleared",
+          updated_at: new Date().toISOString(),
+        })
+        .in("question_id", correctlyAnsweredIds)
+        .neq("status", "cleared");
+
+      if (missedUpdateError) {
+        console.error(
+          "Could not clear correctly retried questions:",
+          missedUpdateError
+        );
 
         setSaveMessage(
-          reason === "timeout"
-            ? "Time is up! Your examination has been submitted successfully."
-            : "Your examination has been submitted and your result has been saved."
+          `${successMessage} Some correctly answered questions could not be removed from your missed questions list.`
         );
+      } else {
+        setSaveMessage(successMessage);
+      }
+    } catch (missedUpdateError) {
+      console.error(
+        "Missed questions update failed:",
+        missedUpdateError
+      );
+
+      setSaveMessage(
+        `${successMessage} Your missed questions list could not be updated automatically.`
+      );
+    }
+  } else {
+    setSaveMessage(successMessage);
+  }
+} else {
+  setSaveMessage(successMessage);
+}
       } catch (submitError) {
         savedRef.current = false;
 
@@ -1638,6 +1689,7 @@ const goToQuestion = (index) => {
       sessionToken,
       accessToken,
       answers,
+      isRetryQuiz
     ]
   );
 
