@@ -3378,3 +3378,34 @@
     transform: none;
   }
 }
+
+/* PRACTICE MODE — REFINED FEEDBACK CARD FINISH */
+
+.pq-screen[data-mode="practice"] .pq-feedback-success {
+  border-left: 4px solid #16a66a;
+  box-shadow:
+    0 8px 24px rgba(22, 166, 106, .09),
+    inset 0 1px 0 rgba(255, 255, 255, .35);
+}
+
+.pq-screen[data-mode="practice"] .pq-feedback-error {
+  border-left: 4px solid #e16b55;
+  box-shadow:
+    0 8px 24px rgba(214, 76, 85, .08),
+    inset 0 1px 0 rgba(255, 255, 255, .3);
+}
+
+.pq-screen[data-mode="practice"] .pq-feedback strong {
+  line-height: 1.5;
+}
+
+.pq-screen[data-mode="practice"] .pq-feedback p {
+  max-width: 720px;
+  font-size: 13.5px;
+}
+
+@media (max-width: 600px) {
+  .pq-screen[data-mode="practice"] .pq-feedback p {
+    font-size: 13px;
+  }
+}
