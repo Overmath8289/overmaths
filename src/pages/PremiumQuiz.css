@@ -3765,3 +3765,19 @@
 }
 
 /* END PRACTICE MODE — QUESTION EXPERIENCE UPGRADE */
+/* PRACTICE MODE: SCROLLABLE EXPLANATION CONTENT */
+
+.pq-screen[data-mode="practice"] .pq-practice-explanation-content {
+  max-height: 280px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+
+@media (max-width: 600px) {
+  .pq-screen[data-mode="practice"] .pq-practice-explanation-content {
+    max-height: 220px;
+  }
+}
