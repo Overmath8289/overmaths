@@ -3451,3 +3451,317 @@
     line-height: 1.8;
   }
 }
+
+/* =========================================================
+   PRACTICE MODE — QUESTION EXPERIENCE UPGRADE
+   Question hierarchy, answer interaction, navigator and mobile.
+   Examination Mode remains untouched.
+   ========================================================= */
+
+/* 1. QUESTION CARD AND TYPOGRAPHY */
+
+.pq-screen[data-mode="practice"] .pq-question-card {
+  border-radius: 23px;
+  box-shadow:
+    0 12px 34px rgba(49, 91, 234, .055),
+    var(--pq-shadow);
+}
+
+.pq-screen[data-mode="practice"] .pq-question-card-top {
+  margin-bottom: 34px;
+}
+
+.pq-screen[data-mode="practice"] .pq-question-number {
+  font-size: 11.5px;
+  letter-spacing: .09em;
+}
+
+.pq-screen[data-mode="practice"] .pq-difficulty {
+  border: 1px solid var(--pq-border);
+  border-radius: 999px;
+  padding: 5px 11px;
+}
+
+.pq-screen[data-mode="practice"] .pq-question-content {
+  margin-bottom: 34px;
+}
+
+.pq-screen[data-mode="practice"] .pq-question-content h1 {
+  max-width: 900px;
+  font-size: clamp(21px, 2.35vw, 30px);
+  font-weight: 750;
+  line-height: 1.7;
+  letter-spacing: -.035em;
+}
+
+.pq-screen[data-mode="practice"] .pq-question-image {
+  border-radius: 17px;
+  box-shadow: 0 8px 24px rgba(30, 45, 90, .07);
+}
+
+/* 2. ANSWER OPTIONS */
+
+.pq-screen[data-mode="practice"] .pq-options {
+  gap: 14px;
+}
+
+.pq-screen[data-mode="practice"] .pq-option {
+  min-height: 72px;
+  gap: 17px;
+  padding: 16px 19px;
+  border-radius: 16px;
+  border-width: 1.5px;
+}
+
+.pq-screen[data-mode="practice"] .pq-option-letter {
+  width: 39px;
+  height: 39px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 900;
+  transition:
+    transform .22s ease,
+    background .22s ease,
+    border-color .22s ease;
+}
+
+.pq-screen[data-mode="practice"] .pq-option-text {
+  font-size: 14.5px;
+  font-weight: 550;
+  line-height: 1.75;
+}
+
+.pq-screen[data-mode="practice"] .pq-option:not(:disabled):hover .pq-option-letter {
+  transform: scale(1.07);
+}
+
+.pq-screen[data-mode="practice"] .pq-option.is-selected {
+  border-width: 2px;
+  box-shadow: 0 0 0 3px rgba(49, 91, 234, .09);
+}
+
+.pq-screen[data-mode="practice"] .pq-option.is-correct {
+  border-width: 2px;
+}
+
+.pq-screen[data-mode="practice"] .pq-option.is-wrong {
+  border-width: 2px;
+}
+
+/* 3. FEEDBACK AND EXPLANATION */
+
+.pq-screen[data-mode="practice"] .pq-feedback {
+  border-radius: 19px;
+}
+
+.pq-screen[data-mode="practice"] .pq-feedback strong {
+  display: inline-block;
+  font-size: 15px;
+}
+
+.pq-screen[data-mode="practice"] .pq-feedback-mascot {
+  width: 82px;
+  height: 88px;
+  flex-basis: 82px;
+}
+
+.pq-screen[data-mode="practice"] .pq-practice-streak {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 11px;
+  padding: 7px 11px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.pq-screen[data-mode="practice"] .pq-practice-explanation {
+  margin-top: 18px;
+  padding: 18px 19px;
+  border-radius: 16px;
+}
+
+.pq-screen[data-mode="practice"] .pq-practice-explanation-heading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 900;
+  letter-spacing: .045em;
+}
+
+.pq-screen[data-mode="practice"] .pq-practice-explanation-content {
+  font-size: 14px;
+  line-height: 1.95;
+}
+
+.pq-screen[data-mode="practice"] .pq-practice-explanation-content img {
+  max-width: 100%;
+}
+
+/* 4. QUESTION NAVIGATOR */
+
+.pq-screen[data-mode="practice"] .pq-palette-number {
+  min-width: 34px;
+  min-height: 34px;
+  border-radius: 10px;
+  font-size: 11.5px;
+  transition:
+    transform .2s ease,
+    border-color .2s ease,
+    background .2s ease,
+    box-shadow .2s ease;
+}
+
+.pq-screen[data-mode="practice"] .pq-palette-number:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(49, 91, 234, .10);
+}
+
+.pq-screen[data-mode="practice"] .pq-palette-number.is-current {
+  box-shadow: 0 4px 12px rgba(49, 91, 234, .22);
+  transform: scale(1.06);
+}
+
+.pq-screen[data-mode="practice"] .pq-palette-number.is-answered:not(.is-current) {
+  box-shadow: inset 0 0 0 1px rgba(22, 134, 92, .08);
+}
+
+/* 5. QUESTION FOOTER AND TOUCH TARGETS */
+
+.pq-screen[data-mode="practice"] .pq-question-footer {
+  margin-top: 28px;
+  gap: 12px;
+}
+
+.pq-screen[data-mode="practice"] .pq-mark-btn {
+  min-height: 40px;
+  border-radius: 11px;
+}
+
+.pq-screen[data-mode="practice"] .pq-question-footer button {
+  min-height: 43px;
+}
+
+/* 6. RESPONSIVE EXPERIENCE */
+
+@media (max-width: 768px) {
+  .pq-screen[data-mode="practice"] .pq-question-card {
+    padding: clamp(17px, 4vw, 25px);
+    border-radius: 19px;
+  }
+
+  .pq-screen[data-mode="practice"] .pq-question-card-top {
+    align-items: flex-start;
+    margin-bottom: 25px;
+  }
+
+  .pq-screen[data-mode="practice"] .pq-question-content {
+    margin-bottom: 25px;
+  }
+
+  .pq-screen[data-mode="practice"] .pq-question-content h1 {
+    font-size: clamp(19px, 4.2vw, 25px);
+    line-height: 1.65;
+  }
+
+  .pq-screen[data-mode="practice"] .pq-option {
+    min-height: 66px;
+    gap: 12px;
+    padding: 13px 14px;
+  }
+
+  .pq-screen[data-mode="practice"] .pq-option-letter {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+  }
+
+  .pq-screen[data-mode="practice"] .pq-option-text {
+    font-size: 13.5px;
+  }
+}
+
+@media (max-width: 480px) {
+  .pq-screen[data-mode="practice"] .pq-question-card {
+    padding: 16px 13px;
+    border-radius: 16px;
+  }
+
+  .pq-screen[data-mode="practice"] .pq-question-card-top {
+    flex-wrap: wrap;
+    gap: 11px;
+  }
+
+  .pq-screen[data-mode="practice"] .pq-question-tags {
+    gap: 7px;
+  }
+
+  .pq-screen[data-mode="practice"] .pq-question-content h1 {
+    font-size: 19px;
+    line-height: 1.7;
+  }
+
+  .pq-screen[data-mode="practice"] .pq-options {
+    gap: 11px;
+  }
+
+  .pq-screen[data-mode="practice"] .pq-option {
+    min-height: 62px;
+    padding: 12px;
+    gap: 10px;
+    border-radius: 13px;
+  }
+
+  .pq-screen[data-mode="practice"] .pq-option-letter {
+    width: 33px;
+    height: 33px;
+    font-size: 11px;
+  }
+
+  .pq-screen[data-mode="practice"] .pq-option-text {
+    font-size: 13px;
+    line-height: 1.65;
+  }
+
+  .pq-screen[data-mode="practice"] .pq-feedback {
+    gap: 9px;
+    padding: 14px 12px;
+  }
+
+  .pq-screen[data-mode="practice"] .pq-feedback-mascot {
+    width: 58px;
+    height: 64px;
+    flex-basis: 58px;
+  }
+
+  .pq-screen[data-mode="practice"] .pq-practice-explanation {
+    padding: 14px 13px;
+  }
+
+  .pq-screen[data-mode="practice"] .pq-question-footer {
+    gap: 8px;
+  }
+
+  .pq-screen[data-mode="practice"] .pq-question-footer button {
+    min-height: 44px;
+  }
+}
+
+/* Respect reduced-motion preferences for the new interactions. */
+
+@media (prefers-reduced-motion: reduce) {
+  .pq-screen[data-mode="practice"] .pq-palette-number,
+  .pq-screen[data-mode="practice"] .pq-option-letter {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .pq-screen[data-mode="practice"] .pq-palette-number:hover,
+  .pq-screen[data-mode="practice"] .pq-palette-number.is-current {
+    transform: none;
+  }
+}
+
+/* END PRACTICE MODE — QUESTION EXPERIENCE UPGRADE */
