@@ -3005,3 +3005,60 @@
     animation: none !important;
   }
 }
+
+
+
+/* PRACTICE MODE — STREAK MILESTONE CELEBRATIONS */
+
+/* 2–4 correct answers: warm encouragement */
+.pq-screen[data-mode="practice"] .pq-streak-warm {
+  background: linear-gradient(110deg, #fff0bd, #ffe0cf, #fce0f2);
+}
+
+/* 5–9 correct answers: on-fire celebration */
+.pq-screen[data-mode="practice"] .pq-streak-hot {
+  border-color: rgba(234, 88, 12, .55);
+  background: linear-gradient(110deg, #ffdf9e, #ffad75, #ff8eaa);
+  color: #8c260c;
+  box-shadow: 0 5px 18px rgba(234, 88, 12, .28);
+  animation: pq-streak-hot-pulse .85s ease-in-out infinite alternate;
+}
+
+@keyframes pq-streak-hot-pulse {
+  from {
+    transform: scale(1);
+    box-shadow: 0 5px 14px rgba(234, 88, 12, .2);
+  }
+  to {
+    transform: scale(1.06);
+    box-shadow: 0 7px 23px rgba(234, 88, 12, .4);
+  }
+}
+
+/* 10+ correct answers: legendary celebration */
+.pq-screen[data-mode="practice"] .pq-streak-legendary {
+  border-color: rgba(168, 85, 247, .65);
+  background: linear-gradient(110deg, #f5d0fe, #fcd34d, #c4b5fd);
+  color: #581c87;
+  box-shadow: 0 5px 20px rgba(147, 51, 234, .3);
+  animation: pq-streak-legendary-pulse 1s ease-in-out infinite alternate;
+}
+
+@keyframes pq-streak-legendary-pulse {
+  from {
+    transform: scale(1);
+    box-shadow: 0 5px 16px rgba(147, 51, 234, .22);
+  }
+  to {
+    transform: scale(1.09);
+    box-shadow: 0 8px 28px rgba(147, 51, 234, .45);
+  }
+}
+
+/* Respect reduced-motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  .pq-screen[data-mode="practice"] .pq-streak-hot,
+  .pq-screen[data-mode="practice"] .pq-streak-legendary {
+    animation: none !important;
+  }
+}

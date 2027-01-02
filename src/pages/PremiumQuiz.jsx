@@ -2746,7 +2746,15 @@ src={
                   </strong>
 
                   {practiceStreak >= 2 && (
-  <div className="pq-practice-streak">
+  <div
+  className={`pq-practice-streak ${
+    practiceStreak >= 10
+      ? "pq-streak-legendary"
+      : practiceStreak >= 5
+        ? "pq-streak-hot"
+        : "pq-streak-warm"
+  }`}
+>
     🔥 {practiceStreak} CORRECT IN A ROW!
     {practiceStreak >= 10
       ? " AMAZING!"
