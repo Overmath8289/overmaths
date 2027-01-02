@@ -1845,7 +1845,11 @@ if (isRetryQuiz) {
       Number(serverResult.correct) || 0;
 
     return (
-      <main className="pq-screen pq-results-screen"  data-theme={resolvedTheme}>
+     <main
+  className="pq-screen pq-results-screen"
+  data-theme={resolvedTheme}
+  data-mode={isExamMode ? "exam" : "practice"}
+>
         <header className="pq-topbar">
           <button
             className="pq-brand"
@@ -1905,6 +1909,42 @@ if (isRetryQuiz) {
                 : " Your result is ready."}
             </p>
           </div>
+
+
+                    {!isExamMode && (
+            <div className="pq-practice-completion">
+              <div className="pq-completion-sparkles" aria-hidden="true">
+                <span>✦</span>
+                <span>✧</span>
+                <span>✦</span>
+                <span>✧</span>
+                <span>✦</span>
+              </div>
+
+              <div className="pq-completion-icon">
+                <Award size={34} />
+              </div>
+
+              <div className="pq-completion-copy">
+                <span className="pq-completion-label">
+                  QUIZ COMPLETED!
+                </span>
+
+                <h2>
+                  {scorePercent >= 80
+                    ? "Outstanding achievement!"
+                    : scorePercent >= 50
+                      ? "You're making progress!"
+                      : "Every attempt makes you stronger!"}
+                </h2>
+
+                <p>
+                  You completed {resultTotal} questions.
+                  Keep learning, keep improving, and celebrate your progress!
+                </p>
+              </div>
+            </div>
+          )}
 
           <div className="pq-score-card">
             <div
