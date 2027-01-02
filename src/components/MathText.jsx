@@ -231,6 +231,160 @@ function SafeMath({ math, display = false }) {
    RENDER NORMAL TEXT
 --------------------------------------- */
 
+
+function readLatexGroup(value, start) {
+  if (value[start] !== "{") return -1;
+
+  let depth = 0;
+  for (let i = start; i < value.length; i++) {
+    if (value[i] === "\\" && i + 1 < value.length) {
+      i++;
+      continue;
+    }
+    if (value[i] === "{") depth++;
+    if (value[i] === "}" && --depth === 0) return i + 1;
+  }
+  return -1;
+}
+
+function readLatexExpression(value, start) {
+  const command = value.slice(start).match(/^\\([A-Za-z]+|.)/);
+  if (!command) return -1;
+
+  const name = command[1];
+  let end = start + command[0].length;
+  let cursor = end;
+
+  const skipSpaces = () => {
+    while (/\s/.test(value[cursor] || "") && cursor < value.length) cursor++;
+  };
+
+  const readArgument = () => {
+    skipSpaces();
+    if (value[cursor] === "{") {
+      const groupEnd = readLatexGroup(value, cursor);
+      if (groupEnd > 0) {
+        cursor = groupEnd;
+        return true;
+      }
+    }
+    if (value[cursor] === "(") {
+      let depth = 0;
+      for (let i = cursor; i < value.length; i++) {
+        if (value[i] === "(") depth++;
+        if (value[i] === ")" && --depth === 0) {
+          cursor = i + 1;
+          return true;
+        }
+      }
+    }
+    const token = value.slice(cursor).match(/^[A-Za-z0-9]+/);
+    if (token) {
+      cursor += token[0].length;
+      return true;
+    }
+    return false;
+  };
+
+  if (["frac", "dfrac", "tfrac"].includes(name)) {
+    for (let n = 0; n < 2; n++) {
+      skipSpaces();
+      const groupEnd = readLatexGroup(value, cursor);
+      if (groupEnd < 0) return -1;
+      cursor = groupEnd;
+    }
+    return cursor;
+  }
+
+  if (name === "sqrt") {
+    skipSpaces();
+    if (value[cursor] === "[") {
+      const close = value.indexOf("]", cursor + 1);
+      if (close < 0) return -1;
+      cursor = close + 1;
+    }
+    skipSpaces();
+    const groupEnd = readLatexGroup(value, cursor);
+    return groupEnd > 0 ? groupEnd : -1;
+  }
+
+  if (name === "log") {
+    skipSpaces();
+    if (value[cursor] === "_") {
+      cursor++;
+      skipSpaces();
+      if (value[cursor] === "{") {
+        const groupEnd = readLatexGroup(value, cursor);
+        if (groupEnd < 0) return -1;
+        cursor = groupEnd;
+      } else if (/[A-Za-z0-9]/.test(value[cursor] || "")) {
+        cursor++;
+      } else {
+        return -1;
+      }
+    }
+    end = cursor;
+    if (readArgument()) return cursor;
+    return end;
+  }
+
+  if (["sin", "cos", "tan", "ln"].includes(name)) {
+    if (readArgument()) return cursor;
+    return end;
+  }
+
+  const symbols = [
+    "pi", "theta", "alpha", "beta", "gamma", "mu", "rho",
+    "lambda", "times", "div", "leq", "geq", "neq", "approx",
+    "pm", "cdot", "angle", "circ", "infty"
+  ];
+
+  return symbols.includes(name) ? end : -1;
+}
+
+function renderInlineLatex(text, keyPrefix) {
+  const value = String(text ?? "");
+  const output = [];
+  let plainStart = 0;
+  let index = 0;
+  let count = 0;
+
+  while (index < value.length) {
+    if (value[index] !== "\\") {
+      index++;
+      continue;
+    }
+
+    const end = readLatexExpression(value, index);
+    if (end <= index) {
+      index++;
+      continue;
+    }
+
+    if (index > plainStart) {
+      output.push(value.slice(plainStart, index));
+    }
+
+    output.push(
+      <SafeMath
+        key={keyPrefix + "-inline-math-" + count++}
+        math={value.slice(index, end)}
+      />
+    );
+
+    index = end;
+    plainStart = end;
+  }
+
+  if (plainStart < value.length) {
+    output.push(value.slice(plainStart));
+  }
+
+  return output.length ? (
+    <React.Fragment>{output}</React.Fragment>
+  ) : value;
+}
+
 function renderPlainText(text, keyPrefix) {
   const pieces = String(text ?? "").split(
     /(`[^`\n]+`|\*\*[^\*\n]+\*\*)/g
@@ -265,11 +419,7 @@ function renderPlainText(text, keyPrefix) {
       );
     }
 
-    return (
-      <React.Fragment key={key}>
-        {piece}
-      </React.Fragment>
-    );
+    return renderInlineLatex(piece, key);
   });
 }
 
